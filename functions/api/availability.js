@@ -36,8 +36,10 @@ export async function onRequestGet({ env }) {
     }
   }
 
+  // A távozás napja is foglalt naptári nap: így aznap új vendég nem érkezhet.
   ranges = ranges
     .filter(x => x.end > today)
+    .map(x => ({ ...x, end: addDays(x.end, 1) }))
     .sort((a, b) => a.start.localeCompare(b.start));
 
   return json({ ok: true, ranges, partial, updated: new Date().toISOString() });
