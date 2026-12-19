@@ -57,9 +57,7 @@ export async function onRequestPost({ request, env }) {
         409
       );
     }
-    if (cal.partial) {
-      calendarNote = "\n\nFIGYELEM: a naptár egy része nem volt elérhető, ellenőrizd kézzel.";
-    }
+    if (cal.partial) calendarNote = "\n\nFIGYELEM: a naptár egy része nem volt elérhető, ellenőrizd kézzel.";
   } catch {
     calendarNote = "\n\nFIGYELEM: a naptár-ellenőrzés nem sikerült, ellenőrizd kézzel.";
   }
@@ -67,10 +65,11 @@ export async function onRequestPost({ request, env }) {
   const ifa = TOURIST_TAX > 0
     ? `Idegenforgalmi adó (helyszínen, készpénzben): ${ad} fő × ${nights} éj × ${TOURIST_TAX} Ft = ${ad * nights * TOURIST_TAX} Ft`
     : `Idegenforgalmi adó: ${ad} fő × ${nights} éj (helyszínen, készpénzben fizetendő)`;
-  const cleanName = String(name).trim();
-  const summary =
-    `Érkezés: ${checkin}\nTávozás: ${checkout} (${nights} éj)\n` +
-    `Vendégek: ${g} fő (ebből 18 éves vagy idősebb: ${ad} fő)\n${ifa}`;
+
+  const d = {
+    checkin, checkout, nights, g, ad, ifa, calendarNote,
+    name: String(name).trim(), email, phone: phone || "", note: note || "",
+  };
 
   // 1) értesítő a szállásadónak
   const owner = await send(env, {
@@ -78,7 +77,8 @@ export async function onRequestPost({ request, env }) {
     to: [env.BOOKING_TO],
     reply_to: email,
     subject: `Foglalási kérés – ${checkin} – ${checkout}`,
-    text: `${summary}\n\nNév: ${cleanName}\nE-mail: ${email}\nTelefon: ${phone || "-"}\n\nMegjegyzés:\n${note || "-"}${calendarNote}`,
+    html: ownerHtml(d),
+    text: ownerText(d),
   });
   if (!owner.ok) {
     return json({ ok: false, error: "Küldési hiba." }, 502);
@@ -90,16 +90,77 @@ export async function onRequestPost({ request, env }) {
     to: [email],
     reply_to: env.BOOKING_TO,
     subject: "Foglalási kérését megkaptuk – Áfonya Vendégház",
-    text:
-      `Kedves ${cleanName}!\n\n` +
-      `Köszönjük a foglalási kérését. Megkaptuk, de ez még NEM végleges foglalás: ` +
-      `akkor jön létre, amikor e-mailben visszaigazoljuk (legkésőbb 48 órán belül).\n\n` +
-      `${summary}\n\n` +
-      `Az idegenforgalmi adót a helyszínen, készpénzben kell megfizetni.\n\n` +
-      `Üdvözlettel,\nÁfonya Vendégház`,
+    html: guestHtml(d),
+    text: guestText(d),
   });
 
   return json({ ok: true });
+}
+
+// ---- E-mail sablonok (HTML + szöveges változat) ----
+const esc = (v) => String(v ?? "-").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function row(label, value) {
+  return `<tr><td style="padding:8px 0;color:#5b6a5f;width:150px;vertical-align:top">${label}</td><td style="padding:8px 0;color:#1f2a22;font-weight:600">${value}</td></tr>`;
+}
+
+function stayTable(rows) {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-top:1px solid #e1dccb;border-bottom:1px solid #e1dccb;margin:16px 0">${rows.map(([l, v]) => row(l, v)).join("")}</table>`;
+}
+
+function wrap(title, inner) {
+  return `<!doctype html><html lang="hu"><body style="margin:0;padding:0;background:#f4f1ea">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden">
+<tr><td style="background:#2f5d3a;padding:24px 28px;color:#ffffff">
+  <div style="font:700 13px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.85">Áfonya Vendégház · Őriszentpéter</div>
+  <div style="font:24px Georgia,serif;margin-top:6px">${title}</div>
+</td></tr>
+<tr><td style="padding:24px 28px;color:#1f2a22;font:16px/1.6 system-ui,sans-serif">${inner}</td></tr>
+<tr><td style="padding:16px 28px;background:#fbf9f4;color:#5b6a5f;font:13px/1.5 system-ui,sans-serif;border-top:1px solid #e1dccb">9941 Őriszentpéter, Alszer 23/a · Ez az üzenet automatikusan készült.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+function ownerHtml(d) {
+  return wrap("Új foglalási kérés", `
+<p style="margin:0 0 12px">Új foglalási kérés érkezett a weboldalról.</p>
+${stayTable([
+  ["Érkezés", esc(d.checkin)],
+  ["Távozás", `${esc(d.checkout)} (${d.nights} éj)`],
+  ["Vendégek", `${d.g} fő, ebből 18 éves vagy idősebb: ${d.ad} fő`],
+  ["Idegenforgalmi adó", esc(d.ifa)],
+])}
+<p style="margin:16px 0 0;font-weight:700">Vendég</p>
+${stayTable([
+  ["Név", esc(d.name)],
+  ["E-mail", `<a href="mailto:${esc(d.email)}" style="color:#2f5d3a">${esc(d.email)}</a>`],
+  ["Telefon", esc(d.phone || "-")],
+  ["Megjegyzés", esc(d.note || "-")],
+])}
+${d.calendarNote ? `<p style="color:#b3261e">${esc(d.calendarNote.trim())}</p>` : ""}
+<p style="margin:16px 0 0;color:#5b6a5f;font-size:14px">Válaszoljon erre az e-mailre a vendégnek.</p>`);
+}
+
+function guestHtml(d) {
+  return wrap("Köszönjük a foglalási kérését!", `
+<p style="margin:0 0 12px">Kedves ${esc(d.name)}!</p>
+<p style="margin:0 0 12px">Megkaptuk a foglalási kérését. <strong>Ez még nem végleges foglalás.</strong> A foglalás akkor jön létre, amikor e-mailben visszaigazoljuk, legkésőbb 48 órán belül.</p>
+${stayTable([
+  ["Érkezés", esc(d.checkin)],
+  ["Távozás", `${esc(d.checkout)} (${d.nights} éj)`],
+  ["Vendégek", `${d.g} fő`],
+  ["Idegenforgalmi adó", esc(d.ifa)],
+])}
+<p style="margin:12px 0 0;color:#5b6a5f;font-size:14px">Az idegenforgalmi adót a helyszínen, készpénzben kell megfizetni.</p>
+<p style="margin:16px 0 0">Üdvözlettel,<br>Áfonya Vendégház</p>`);
+}
+
+function ownerText(d) {
+  return `Új foglalási kérés\n\nÉrkezés: ${d.checkin}\nTávozás: ${d.checkout} (${d.nights} éj)\nVendégek: ${d.g} fő (18+: ${d.ad} fő)\n${d.ifa}\n\nNév: ${d.name}\nE-mail: ${d.email}\nTelefon: ${d.phone || "-"}\nMegjegyzés: ${d.note || "-"}${d.calendarNote}`;
+}
+
+function guestText(d) {
+  return `Kedves ${d.name}!\n\nMegkaptuk a foglalási kérését. Ez még nem végleges foglalás, azt e-mailben visszaigazoljuk (legkésőbb 48 órán belül).\n\nÉrkezés: ${d.checkin}\nTávozás: ${d.checkout} (${d.nights} éj)\nVendégek: ${d.g} fő\n${d.ifa}\n\nAz idegenforgalmi adót a helyszínen, készpénzben kell megfizetni.\n\nÜdvözlettel,\nÁfonya Vendégház`;
 }
 
 async function send(env, payload) {
