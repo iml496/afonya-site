@@ -118,7 +118,7 @@ a{color:var(--green)}
 
 <div id="book" role="dialog" aria-modal="true" aria-labelledby="bt"><div class="bw" id="bw" tabindex="-1"><div class="bh"><h2 id="bt">Foglalás</h2><button type="button" class="cl" id="bcl" aria-label="Bezár">×</button></div>
 <form id="f" novalidate>
-      <label>Válassza ki az érkezés és a távozás napját</label><div id="cal" class="cal"></div><input type="hidden" id="in"><input type="hidden" id="out"><input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><div class="row"><div><label>Érkezés</label><div class="dv" id="din">–</div></div><div><label>Távozás</label><div class="dv" id="dout">–</div></div><div><label for="g">Vendégek száma</label><select id="g"></select></div></div>
+      <label>Válassza ki az érkezés és a távozás napját</label><div id="cal" class="cal"></div><input type="hidden" id="in"><input type="hidden" id="out"><input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><div class="row"><div><label>Érkezés</label><div class="dv" id="din">–</div></div><div><label>Távozás</label><div class="dv" id="dout">–</div></div><div><label for="g">Vendégek száma</label><select id="g"></select></div><div><label for="ad">Ebből 18 éves vagy idősebb</label><select id="ad"></select></div></div><p class="cl2" style="margin:-6px 0 14px;font:.88rem system-ui,sans-serif;color:var(--muted)">Az idegenforgalmi adót (a 18 éves vagy idősebb vendégek után, személyenként és éjszakánként) a helyszínen, készpénzben kell fizetni.</p>
       <div class="row">
         <div><label for="n">Név</label><input id="n" autocomplete="name"></div>
         <div><label for="e">E-mail</label><input id="e" type="email" autocomplete="email"></div>
@@ -217,7 +217,8 @@ function loadCal(force){
     sync(); render();
   }).catch(function(){ calMsg = "A foglaltsági naptár most nem érhető el, ezért a foglalási kérést kézzel is ellenőrizzük."; render(); });
 }
-$("g").addEventListener("change", upd);
+function fillAd(){ var g = +$("g").value, cur = +$("ad").value || g; $("ad").innerHTML = ""; for (var i = 1; i <= g; i++) { var o = document.createElement("option"); o.value = i; o.textContent = i + " fő"; $("ad").appendChild(o); } $("ad").value = String(Math.min(cur, g)); }
+$("g").addEventListener("change", function(){ fillAd(); upd(); }); fillAd();
 sync(); render();
 
 $("f").addEventListener("submit", async function(ev){
@@ -232,14 +233,14 @@ $("f").addEventListener("submit", async function(ev){
     var res = await fetch("/api/booking", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
-        checkin: $("in").value, checkout: $("out").value, guests: $("g").value,
+        checkin: $("in").value, checkout: $("out").value, guests: $("g").value, adults: $("ad").value,
         name: $("n").value.trim(), email: $("e").value.trim(),
         phone: $("t").value.trim(), note: $("m").value.trim(), website: $("hp").value
       })
     });
     var d = {}; try { d = await res.json(); } catch (x) {}
     if (res.ok && d.ok) {
-      ev.target.reset(); $("g").value = "2"; a = null; b = null; sync(); render(); loadCal(true);
+      ev.target.reset(); $("g").value = "2"; fillAd(); a = null; b = null; sync(); render(); loadCal(true);
       msg.style.color = "var(--green)";
       msg.textContent = "Köszönjük! A foglalási kérését megkaptuk, hamarosan válaszolunk.";
     } else {
