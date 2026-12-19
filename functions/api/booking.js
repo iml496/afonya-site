@@ -71,6 +71,37 @@ export async function onRequestPost({ request, env }) {
     name: String(name).trim(), email, phone: phone || "", note: note || "",
   };
 
+  // A foglalási kérés mentése D1-be. Az INSERT ... SELECT egyetlen atomi
+  // műveletben ellenőrzi az átfedést és menti a kérést, így párhuzamos
+  // beküldések sem tudják ugyanazt az időszakot egyszerre lefoglalni.
+  if (!env.BOOKINGS) {
+    return json({ ok: false, error: "A foglalási rendszer átmenetileg nem érhető el." }, 503);
+  }
+
+  let bookingId;
+  try {
+    const saved = await env.BOOKINGS.prepare(
+      `INSERT INTO bookings (checkin, checkout, status, name, email, guests)
+       SELECT ?, ?, 'request', ?, ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM bookings
+         WHERE checkout > ? AND checkin < ?
+           AND (status IN ('request', 'confirmed')
+                OR (status = 'hold' AND expires_at > datetime('now')))
+       )`
+    ).bind(checkin, checkout, d.name, email, g, checkin, checkout).run();
+
+    if (saved.meta?.changes !== 1) {
+      return json(
+        { ok: false, conflict: true, error: "A kiválasztott időpont sajnos már foglalt. Kérjük, válasszon másik dátumot." },
+        409
+      );
+    }
+    bookingId = saved.meta?.last_row_id;
+  } catch {
+    return json({ ok: false, error: "A foglalási kérés mentése nem sikerült. Kérjük, próbálja újra később." }, 503);
+  }
+
   // 1) értesítő a szállásadónak
   const owner = await send(env, {
     from: env.BOOKING_FROM,
@@ -81,6 +112,13 @@ export async function onRequestPost({ request, env }) {
     text: ownerText(d),
   });
   if (!owner.ok) {
+    if (bookingId != null) {
+      try {
+        await env.BOOKINGS.prepare("DELETE FROM bookings WHERE id = ?").bind(bookingId).run();
+      } catch {
+        // Ha a törlés nem sikerül, a mentett kérés kézzel ellenőrizhető az adatbázisban.
+      }
+    }
     return json({ ok: false, error: "Küldési hiba." }, 502);
   }
 
