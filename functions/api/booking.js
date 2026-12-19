@@ -123,7 +123,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   // 2) visszajelzés a vendégnek (ha ez nem sikerül, a foglalási kérés attól még megérkezett)
-  await send(env, {
+  const guest = await send(env, {
     from: env.BOOKING_FROM,
     to: [email],
     reply_to: env.BOOKING_TO,
@@ -131,8 +131,14 @@ export async function onRequestPost({ request, env }) {
     html: guestHtml(d),
     text: guestText(d),
   });
+  if (!guest.ok) {
+    console.error("Resend guest email failed:", JSON.stringify({
+      bookingId, status: guest.status, error: guest.error
+    }));
+  }
 
-  return json({ ok: true });
+  // A foglalási kérés akkor is megmarad, ha a vendégnek küldött e-mail sikertelen.
+  return json({ ok: true, guestEmailSent: guest.ok });
 }
 
 // ---- E-mail sablonok (HTML + szöveges változat) ----
@@ -202,15 +208,29 @@ function guestText(d) {
 }
 
 async function send(env, payload) {
-  const r = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-  return { ok: r.ok };
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const body = await r.text();
+    let result = body;
+    try { result = body ? JSON.parse(body) : null; } catch {}
+    const error = r.ok ? null : (result?.message || result?.error || body || "Unknown Resend error");
+    if (!r.ok) {
+      console.error("Resend API request failed:", JSON.stringify({
+        status: r.status, error, recipient: payload.to
+      }));
+    }
+    return { ok: r.ok, status: r.status, error };
+  } catch (error) {
+    console.error("Resend network request failed:", String(error));
+    return { ok: false, status: 0, error: String(error) };
+  }
 }
 
 function json(obj, status = 200) {
