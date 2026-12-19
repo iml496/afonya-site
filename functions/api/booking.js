@@ -51,7 +51,7 @@ export async function onRequestPost({ request, env }) {
   try {
     const cal = await (await getAvailability({ env })).json();
     if (!cal.ok) throw new Error("calendar");
-    if (cal.ranges.find(r => checkin < r.end && r.start < checkout)) {
+    if (cal.ranges.find(r => checkin < r.end && r.start <= checkout)) {
       return json(
         { ok: false, conflict: true, error: "A kiválasztott időpont sajnos már foglalt. Kérjük, válasszon másik dátumot." },
         409
@@ -85,7 +85,7 @@ export async function onRequestPost({ request, env }) {
        SELECT ?, ?, 'request', ?, ?, ?
        WHERE NOT EXISTS (
          SELECT 1 FROM bookings
-         WHERE checkout > ? AND checkin < ?
+         WHERE checkout >= ? AND checkin <= ?
            AND (status IN ('request', 'confirmed')
                 OR (status = 'hold' AND expires_at > datetime('now')))
        )`
