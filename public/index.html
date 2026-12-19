@@ -67,6 +67,22 @@ a{color:var(--green)}
 #book{position:fixed;left:0;right:0;bottom:0;top:60px;z-index:60;overflow:hidden;visibility:hidden;pointer-events:none;background:rgba(15,25,18,0);overscroll-behavior:contain;transition:background .3s,visibility 0s .4s}#book.on{visibility:visible;pointer-events:auto;background:rgba(15,25,18,.5);transition:background .3s}
 .bw{width:100%;max-width:680px;margin:0 auto;max-height:100%;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:18px 24px 26px;box-shadow:0 24px 60px rgba(0,0,0,.4);outline:0;transform:translateY(-105%);transition:transform .4s cubic-bezier(.2,.8,.2,1)}#book.on .bw{transform:none}@media(prefers-reduced-motion:reduce){.bw,#book{transition:none}}
 .bh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.bh h2{margin:0}
+
+.cal{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 12px 14px;margin:0 auto 14px;max-width:440px}
+.cal .ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal .ct{font:700 1.05rem system-ui,sans-serif;color:var(--ink)}
+.cal .cn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:1.3rem;cursor:pointer;padding:0}
+.cal .cn:disabled{opacity:.35;cursor:default}
+.cal .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal .cw{font:600 .78rem system-ui,sans-serif;color:var(--muted);text-align:center;padding:4px 0}
+.cal .d{aspect-ratio:1;border:0;border-radius:8px;background:var(--surface);color:var(--ink);font:600 .95rem system-ui,sans-serif;cursor:pointer;padding:0}
+.cal .d:not(:disabled):hover{outline:2px solid var(--green)}
+.cal .d:disabled{background:transparent;color:var(--muted);opacity:.45;cursor:not-allowed;font-weight:400}
+.cal .d.bk:disabled{background:rgba(127,127,127,.25);text-decoration:line-through;opacity:.7}
+.cal .d.mid{background:rgba(47,93,58,.2)}
+.cal .d.sel{background:var(--green);color:var(--on-green)}
+.cal .cl2{margin-top:8px;font:.82rem system-ui,sans-serif;color:var(--muted)}
+.dv{padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);min-height:44px;font:1rem system-ui,sans-serif;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -102,11 +118,7 @@ a{color:var(--green)}
 
 <div id="book" role="dialog" aria-modal="true" aria-labelledby="bt"><div class="bw" id="bw" tabindex="-1"><div class="bh"><h2 id="bt">Foglalás</h2><button type="button" class="cl" id="bcl" aria-label="Bezár">×</button></div>
 <form id="f" novalidate>
-      <div class="row">
-        <div><label for="in">Érkezés</label><input type="date" id="in"></div>
-        <div><label for="out">Távozás</label><input type="date" id="out"></div>
-        <div><label for="g">Vendégek száma</label><select id="g"></select></div>
-      </div>
+      <label>Válassza ki az érkezés és a távozás napját</label><div id="cal" class="cal"></div><input type="hidden" id="in"><input type="hidden" id="out"><input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><div class="row"><div><label>Érkezés</label><div class="dv" id="din">–</div></div><div><label>Távozás</label><div class="dv" id="dout">–</div></div><div><label for="g">Vendégek száma</label><select id="g"></select></div></div>
       <div class="row">
         <div><label for="n">Név</label><input id="n" autocomplete="name"></div>
         <div><label for="e">E-mail</label><input id="e" type="email" autocomplete="email"></div>
@@ -140,30 +152,103 @@ $("mail").textContent = EMAIL; $("mail").href = "mailto:" + EMAIL;
 $("tel").textContent = PHONE; $("tel").href = "tel:" + PHONE.replace(/\s/g, "");
 for (var i = 1; i <= MAXG; i++) { var o = document.createElement("option"); o.value = i; o.textContent = i + " fő"; if (i === 2) o.selected = true; $("g").appendChild(o); }
 
-function iso(d){ return d.toISOString().slice(0,10); }
-var today = new Date(); $("in").min = iso(today);
-function nights(){ var a = $("in").value, b = $("out").value; if(!a||!b) return 0; return Math.round((new Date(b)-new Date(a))/864e5); }
-function upd(){
-  var a = $("in").value;
-  if (a) { var nx = new Date(a); nx.setDate(nx.getDate()+1); $("out").min = iso(nx); }
-  var n = nights();
-  $("sum").textContent = n > 0 ? "Tartózkodás: " + n + " éjszaka, " + $("g").value + " fő" : "Válassza ki az érkezés és a távozás napját.";
-}
-["in","out","g"].forEach(function(id){ $(id).addEventListener("change", upd); });
+var MIN_NIGHTS = 2, MAX_NIGHTS = 60, SAME_DAY = false;
+var MONTHS = ["január","február","március","április","május","június","július","augusztus","szeptember","október","november","december"];
+var WD = ["H","K","Sze","Cs","P","Szo","V"];
+var TODAY; try { TODAY = new Date().toLocaleDateString("sv-SE", {timeZone: "Europe/Budapest"}); } catch (e) { TODAY = new Date().toISOString().slice(0, 10); }
+function p2(n){ return ("0" + n).slice(-2); }
+function addD(s, n){ var d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function diff(x, y){ return Math.round((new Date(y + "T00:00:00Z") - new Date(x + "T00:00:00Z")) / 864e5); }
+function fmt(s){ return s.slice(0, 4) + ". " + s.slice(5, 7) + ". " + s.slice(8, 10) + "."; }
 
-$("f").addEventListener("submit", function(ev){
+var booked = {}, a = null, b = null, lastLoad = 0, calMsg = "";
+var cy0 = +TODAY.slice(0, 4), cm0 = +TODAY.slice(5, 7) - 1, cy = cy0, cmo = cm0;
+
+function free(d, n){ for (var i = 0; i < n; i++) { if (booked[addD(d, i)]) return false; } return true; }
+function okIn(d){ return (SAME_DAY ? d >= TODAY : d > TODAY) && free(d, MIN_NIGHTS); }
+function okOut(c){ if (!a) return false; var n = diff(a, c); return n >= MIN_NIGHTS && n <= MAX_NIGHTS && free(a, n); }
+function nights(){ var x = $("in").value, y = $("out").value; if (!x || !y) return 0; return diff(x, y); }
+
+function upd(){
+  var n = nights();
+  $("sum").textContent = n > 0 ? "Tartózkodás: " + n + " éjszaka, " + $("g").value + " fő"
+    : a ? "Válassza ki a távozás napját (legalább " + MIN_NIGHTS + " éjszaka)."
+    : "Válassza ki az érkezés napját. A foglalt napok nem választhatók, minimum " + MIN_NIGHTS + " éjszaka.";
+}
+function sync(){ $("in").value = a || ""; $("out").value = b || ""; $("din").textContent = a ? fmt(a) : "–"; $("dout").textContent = b ? fmt(b) : "–"; upd(); }
+
+function render(){
+  var first = new Date(Date.UTC(cy, cmo, 1)), lead = (first.getUTCDay() + 6) % 7, dim = new Date(Date.UTC(cy, cmo + 1, 0)).getUTCDate();
+  var atStart = (cy === cy0 && cmo === cm0), atEnd = ((cy - cy0) * 12 + cmo - cm0) >= 24;
+  var h = '<div class="ch"><button type="button" class="cn" id="cprev" aria-label="Előző hónap"' + (atStart ? " disabled" : "") + '>‹</button><div class="ct">' + cy + ". " + MONTHS[cmo] + '</div><button type="button" class="cn" id="cnext" aria-label="Következő hónap"' + (atEnd ? " disabled" : "") + '>›</button></div><div class="cg">';
+  WD.forEach(function(w){ h += '<div class="cw">' + w + "</div>"; });
+  for (var i = 0; i < lead; i++) h += "<div></div>";
+  for (var day = 1; day <= dim; day++) {
+    var d = cy + "-" + p2(cmo + 1) + "-" + p2(day);
+    var on = a ? (d === a || okOut(d) || okIn(d)) : okIn(d);
+    var cls = "d" + (booked[d] ? " bk" : "") + ((d === a || d === b) ? " sel" : "") + ((a && b && d > a && d < b) ? " mid" : "");
+    h += '<button type="button" class="' + cls + '" data-d="' + d + '"' + (on ? "" : " disabled") + ' aria-label="' + fmt(d) + '">' + day + "</button>";
+  }
+  h += '</div><div class="cl2">Az áthúzott napok foglaltak. Minimum ' + MIN_NIGHTS + ' éjszaka.</div>' + (calMsg ? '<div class="cl2">' + calMsg + "</div>" : "");
+  $("cal").innerHTML = h;
+}
+function pick(d){
+  if (a && d === a) { a = null; b = null; }
+  else if (a && okOut(d)) { b = d; }
+  else if (okIn(d)) { a = d; b = null; }
+  else return;
+  sync(); render();
+}
+$("cal").addEventListener("click", function(e){
+  var t = e.target.closest("button"); if (!t || t.disabled) return;
+  if (t.id === "cprev") { cmo--; if (cmo < 0) { cmo = 11; cy--; } render(); return; }
+  if (t.id === "cnext") { cmo++; if (cmo > 11) { cmo = 0; cy++; } render(); return; }
+  if (t.dataset.d) pick(t.dataset.d);
+});
+function loadCal(force){
+  if (!force && Date.now() - lastLoad < 60000) return;
+  lastLoad = Date.now();
+  fetch("/api/availability").then(function(r){ return r.json(); }).then(function(d){
+    if (!d.ok) throw 0;
+    booked = {};
+    d.ranges.forEach(function(r){ for (var x = r.start; x < r.end; x = addD(x, 1)) booked[x] = 1; });
+    calMsg = "";
+    if (a && !okIn(a)) { a = null; b = null; } else if (b && !okOut(b)) { b = null; }
+    sync(); render();
+  }).catch(function(){ calMsg = "A foglaltsági naptár most nem érhető el, ezért a foglalási kérést kézzel is ellenőrizzük."; render(); });
+}
+$("g").addEventListener("change", upd);
+sync(); render();
+
+$("f").addEventListener("submit", async function(ev){
   ev.preventDefault();
-  var n = nights(), msg = $("msg");
-  if (n < 1) { msg.textContent = "Kérjük, adjon meg érvényes érkezési és távozási dátumot."; return; }
+  var n = nights(), msg = $("msg"), btn = ev.target.querySelector("button[type=submit]");
+  msg.style.color = "";
+  if (n < MIN_NIGHTS) { msg.textContent = "Kérjük, válassza ki az érkezés és a távozás napját a naptárban."; return; }
   if (!$("n").value.trim()) { msg.textContent = "Kérjük, adja meg a nevét."; return; }
   if (!/^\S+@\S+\.\S+$/.test($("e").value)) { msg.textContent = "Kérjük, adjon meg érvényes e-mail címet."; return; }
-  msg.textContent = "";
-  var body = "Kedves Áfonya Vendégház!\n\nSzeretnék szállást foglalni:\n"
-    + "Érkezés: " + $("in").value + "\nTávozás: " + $("out").value + " (" + n + " éj)\n"
-    + "Vendégek: " + $("g").value + " fő\n\nNév: " + $("n").value + "\nE-mail: " + $("e").value
-    + "\nTelefon: " + $("t").value + "\n\n" + $("m").value + "\n\nÜdvözlettel,\n" + $("n").value;
-  location.href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent("Foglalási kérés – " + $("in").value + " – " + $("out").value) + "&body=" + encodeURIComponent(body);
-  msg.style.color = "var(--green)"; msg.textContent = "Megnyílt az e-mail programja – küldje el az üzenetet a foglalási kérés befejezéséhez.";
+  btn.disabled = true; msg.textContent = "Küldés…";
+  try {
+    var res = await fetch("/api/booking", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        checkin: $("in").value, checkout: $("out").value, guests: $("g").value,
+        name: $("n").value.trim(), email: $("e").value.trim(),
+        phone: $("t").value.trim(), note: $("m").value.trim(), website: $("hp").value
+      })
+    });
+    var d = {}; try { d = await res.json(); } catch (x) {}
+    if (res.ok && d.ok) {
+      ev.target.reset(); $("g").value = "2"; a = null; b = null; sync(); render(); loadCal(true);
+      msg.style.color = "var(--green)";
+      msg.textContent = "Köszönjük! A foglalási kérését megkaptuk, hamarosan válaszolunk.";
+    } else {
+      msg.textContent = d.error || "Nem sikerült elküldeni. Kérjük, próbálja újra, vagy hívjon minket.";
+      if (d.conflict) { a = null; b = null; sync(); loadCal(true); }
+    }
+  } catch (err) {
+    msg.textContent = "Nem sikerült elküldeni. Kérjük, próbálja újra, vagy hívjon minket.";
+  } finally { btn.disabled = false; }
 });
 
 var tour=$("tour"),secs=[0,1,2].map(function(i){return $("s"+i)}),tb=tour.querySelectorAll(".tabs button");
@@ -173,7 +258,7 @@ function closeT(){tour.classList.remove("on");document.body.style.overflow=""}
 [].forEach.call(document.querySelectorAll("[data-go]"),function(b){b.addEventListener("click",function(){openT(b.dataset.go)})});
 $("all").addEventListener("click",function(){openT()});$("cl").addEventListener("click",closeT);
 var bk=$("book"),bd=false;
-function openB(){bk.style.top=document.querySelector("header").getBoundingClientRect().height+"px";bk.classList.add("on");document.body.style.overflow="hidden";$("bw").scrollTop=0;$("bw").focus({preventScroll:true})}
+function openB(){bk.style.top=document.querySelector("header").getBoundingClientRect().height+"px";bk.classList.add("on");document.body.style.overflow="hidden";$("bw").scrollTop=0;loadCal();$("bw").focus({preventScroll:true})}
 function closeB(){bk.classList.remove("on");document.body.style.overflow=""}
 [].forEach.call(document.querySelectorAll('a[href="#foglalas"]'),function(a){a.addEventListener("click",function(e){e.preventDefault();bk.classList.contains("on")?closeB():openB()})});
 $("bcl").addEventListener("click",closeB);
