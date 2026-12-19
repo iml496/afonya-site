@@ -1,11 +1,12 @@
+// Foglalt éjszakák: szallas.hu iCal + a saját adatbázis (D1, BOOKINGS)
 export async function onRequestGet({ env }) {
-  const urls = (env.ICAL_URLS || "").split(",").map(s => s.trim()).filter(Boolean);
-  if (!urls.length) return json({ ok: false, error: "ICAL_URLS nincs beállítva." }, 500);
-
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Budapest" });
   let ranges = [];
-  let failed = 0;
+  let partial = false;
 
+  // 1) iCal források (szallas.hu) – ICAL_URLS: vesszővel elválasztott linkek
+  const urls = (env.ICAL_URLS || "").split(",").map(s => s.trim()).filter(Boolean);
+  let failed = 0;
   for (const u of urls) {
     try {
       const r = await fetch(u, { headers: { "User-Agent": "afonya-site/1.0" } });
@@ -15,16 +16,31 @@ export async function onRequestGet({ env }) {
       failed++;
     }
   }
-
-  if (failed === urls.length) {
+  if (urls.length && failed === urls.length && !env.BOOKINGS) {
     return json({ ok: false, error: "A naptár most nem érhető el." }, 502);
+  }
+  if (failed > 0) partial = true;
+
+  // 2) saját foglalások az adatbázisból
+  if (env.BOOKINGS) {
+    try {
+      const { results } = await env.BOOKINGS.prepare(
+        `SELECT checkin AS start, checkout AS end FROM bookings
+         WHERE checkout > ?
+           AND (status IN ('request', 'confirmed')
+                OR (status = 'hold' AND expires_at > datetime('now')))`
+      ).bind(today).all();
+      ranges = ranges.concat(results);
+    } catch {
+      partial = true;
+    }
   }
 
   ranges = ranges
     .filter(x => x.end > today)
     .sort((a, b) => a.start.localeCompare(b.start));
 
-  return json({ ok: true, ranges, partial: failed > 0, updated: new Date().toISOString() });
+  return json({ ok: true, ranges, partial, updated: new Date().toISOString() });
 }
 
 // start = első foglalt éjszaka, end = távozás napja (az az éjszaka már szabad)
@@ -59,9 +75,6 @@ function addDays(iso, n) {
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": status === 200 ? "public, max-age=300" : "no-store",
-    },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
