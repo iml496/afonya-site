@@ -22,7 +22,9 @@ export async function onRequestPost({ request, env }) {
   const { checkin, checkout, guests, adults, name, email, phone, note } = data;
   const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 
-  if (!name || !String(name).trim() || !/^\S+@\S+\.\S+$/.test(email || "")) {
+  if (!name || !String(name).trim() || String(name).trim().length > 100 ||
+      String(email || "").length > 254 || !/^\S+@\S+\.\S+$/.test(email || "") ||
+      String(phone || "").length > 40 || String(note || "").length > 2000) {
     return json({ ok: false, error: "Hiányzó vagy hibás adat." }, 400);
   }
   if (!dateRe.test(checkin || "") || !dateRe.test(checkout || "") || !validDate(checkin) || !validDate(checkout)) {
