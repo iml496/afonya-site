@@ -25,7 +25,7 @@ export async function onRequestPost({ request, env }) {
   if (!name || !String(name).trim() || !/^\S+@\S+\.\S+$/.test(email || "")) {
     return json({ ok: false, error: "Hiányzó vagy hibás adat." }, 400);
   }
-  if (!dateRe.test(checkin || "") || !dateRe.test(checkout || "")) {
+  if (!dateRe.test(checkin || "") || !dateRe.test(checkout || "") || !validDate(checkin) || !validDate(checkout)) {
     return json({ ok: false, error: "Hibás dátum." }, 400);
   }
 
@@ -231,6 +231,11 @@ async function send(env, payload) {
     console.error("Resend network request failed:", String(error));
     return { ok: false, status: 0, error: String(error) };
   }
+}
+
+function validDate(value) {
+  const d = new Date(value + "T00:00:00Z");
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
 function json(obj, status = 200) {
