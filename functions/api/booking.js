@@ -192,7 +192,7 @@ ${d.calendarNote ? `<p style="color:#b3261e">${esc(d.calendarNote.trim())}</p>` 
 function guestHtml(d) {
   return wrap("Köszönjük a foglalási kérését!", `
 <p style="margin:0 0 12px">Kedves ${esc(d.name)}!</p>
-<p style="margin:0 0 12px">Megkaptuk a foglalási kérését. <strong>Ez még nem végleges foglalás.</strong> A foglalás akkor jön létre, amikor e-mailben visszaigazoljuk, legkésőbb 48 órán belül.</p>
+<div style="margin:0 0 18px;padding:14px 16px;border:1px solid #d8e6d9;border-radius:10px;background:#f2f7f1"><div style="font:700 12px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#2f5d3a;margin-bottom:5px">Kérelem sikeresen beérkezett</div><div style="font:15px/1.55 system-ui,sans-serif;color:#1f2a22"><strong>Ez még nem visszaigazolt foglalás.</strong> A szállásadó ellenőrzi az időpontot, és legkésőbb 48 órán belül e-mailben visszajelez.</div></div>
 ${stayTable([
   ["Érkezés", esc(d.checkin)],
   ["Távozás", `${esc(d.checkout)} (${d.nights} éj)`],
