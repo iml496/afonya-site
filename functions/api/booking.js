@@ -112,14 +112,15 @@ export async function onRequestPost({ request, env }) {
     text: ownerText(d),
   });
   if (!owner.ok) {
-    if (bookingId != null) {
-      try {
-        await env.BOOKINGS.prepare("DELETE FROM bookings WHERE id = ?").bind(bookingId).run();
-      } catch {
-        // Ha a törlés nem sikerül, a mentett kérés kézzel ellenőrizhető az adatbázisban.
-      }
-    }
-    return json({ ok: false, error: "Küldési hiba." }, 502);
+    console.error("Resend owner email failed:", JSON.stringify({
+      bookingId, status: owner.status, error: owner.error
+    }));
+    // A mentett foglalási kérést e-mail hiba esetén sem töröljük.
+    return json({
+      ok: false,
+      saved: true,
+      error: "A foglalási kérés rögzítésre került, de az értesítés elküldése nem sikerült. Kérjük, próbálja újra később."
+    }, 502);
   }
 
   // 2) visszajelzés a vendégnek (ha ez nem sikerül, a foglalási kérés attól még megérkezett)
