@@ -7,13 +7,38 @@ export async function onRequestGet({ env }) {
   // 1) iCal források (szallas.hu) – ICAL_URLS: vesszővel elválasztott linkek
   const urls = (env.ICAL_URLS || "").split(",").map(s => s.trim()).filter(Boolean);
   let failed = 0;
-  for (const u of urls) {
+  const feeds = [];
+  for (let i = 0; i < urls.length; i++) {
+    const original = urls[i];
+    // Calendar providers sometimes give webcal:// links; Workers fetch requires HTTP(S).
+    const u = original.replace(/^webcal:\/\//i, "https://");
+    let host = null;
+    let status = null;
+    let contentType = null;
     try {
-      const r = await fetch(u, { headers: { "User-Agent": "afonya-site/1.0" } });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      ranges = ranges.concat(parseIcs(await r.text()));
-    } catch {
+      host = new URL(u).host;
+      const r = await fetch(u, {
+        headers: { "User-Agent": "afonya-site/1.0" },
+        signal: AbortSignal.timeout(12000),
+      });
+      status = r.status;
+      contentType = r.headers.get("content-type");
+      if (!r.ok) throw new Error("http_" + r.status);
+      const body = await r.text();
+      if (!body.includes("BEGIN:VCALENDAR") || !body.includes("END:VCALENDAR")) {
+        throw new Error("invalid_ical_response");
+      }
+      const parsed = parseIcs(body);
+      ranges = ranges.concat(parsed);
+      feeds.push({ source: i + 1, host, ok: true, status, contentType, bytes: body.length, events: parsed.length });
+    } catch (error) {
       failed++;
+      const reason = error?.name === "TimeoutError" ? "timeout" :
+        error?.message?.startsWith("http_") ? error.message :
+        error?.message === "invalid_ical_response" ? "invalid_ical_response" :
+        error instanceof TypeError ? "invalid_url_or_network_error" : "fetch_failed";
+      feeds.push({ source: i + 1, host, ok: false, status, contentType, error: reason });
+      console.error("iCal feed failed", { source: i + 1, host, status, error: reason });
     }
   }
   if (urls.length && failed === urls.length && !env.BOOKINGS) {
@@ -42,7 +67,7 @@ export async function onRequestGet({ env }) {
     .map(x => ({ ...x, end: addDays(x.end, 1) }))
     .sort((a, b) => a.start.localeCompare(b.start));
 
-  return json({ ok: true, ranges, partial, updated: new Date().toISOString() });
+  return json({ ok: true, ranges, partial, feeds, updated: new Date().toISOString() });
 }
 
 // start = első foglalt éjszaka, end = távozás napja (az az éjszaka már szabad)
