@@ -156,15 +156,16 @@ function stayTable(rows) {
 }
 
 function wrap(title, inner) {
-  return `<!doctype html><html lang="hu"><body style="margin:0;padding:0;background:#f4f1ea">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden">
-<tr><td style="background:#2f5d3a;padding:24px 28px;color:#ffffff">
-  <div style="font:700 13px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.85">Áfonya Vendégház · Őriszentpéter</div>
-  <div style="font:24px Georgia,serif;margin-top:6px">${title}</div>
+  return `<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>@media only screen and (max-width:620px){.email-wrap{padding:10px 6px!important}.email-card{border-radius:10px!important}.email-pad{padding:20px 16px!important}.email-title{font-size:22px!important}}</style></head><body style="margin:0;padding:0;background:#f4f1ea">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">Áfonya Vendégház – foglalási információk</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;padding:24px 12px" class="email-wrap"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden" class="email-card">
+<tr><td style="background:#2f5d3a;padding:24px 28px;color:#ffffff" class="email-pad">
+  <div style="font:700 13px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase">Áfonya Vendégház · Őriszentpéter</div>
+  <div style="font:24px Georgia,serif;margin-top:6px" class="email-title">${title}</div>
 </td></tr>
-<tr><td style="padding:24px 28px;color:#1f2a22;font:16px/1.6 system-ui,sans-serif">${inner}</td></tr>
-<tr><td style="padding:16px 28px;background:#fbf9f4;color:#5b6a5f;font:13px/1.5 system-ui,sans-serif;border-top:1px solid #e1dccb">9941 Őriszentpéter, Alszer 23/a · Ez az üzenet automatikusan készült.</td></tr>
+<tr><td style="padding:24px 28px;color:#1f2a22;font:16px/1.6 system-ui,sans-serif" class="email-pad">${inner}</td></tr>
+<tr><td style="padding:16px 28px;background:#fbf9f4;color:#5b6a5f;font:13px/1.5 system-ui,sans-serif;border-top:1px solid #e1dccb" class="email-pad">9941 Őriszentpéter, Alszer 23/a · Ez az üzenet automatikusan készült.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
