@@ -6,7 +6,7 @@ This branch is intentionally separate from production. Do not merge or deploy th
 
 - Server-side price-table validation and HUF quote calculation.
 - Per-night weekday/weekend prices, guest-count bands, and special date ranges.
-- Tourist-tax calculation as a separately itemized amount; defaults to zero only when explicitly omitted from the configuration.
+- Tourist-tax calculation as a separately itemized amount; the tax rate and age threshold must be explicitly configured, including an explicit zero rate if the owner confirms no tax applies.
 - Checkout preview endpoint that checks the full iCal + D1 availability response and fails closed when any source is incomplete.
 - SimplePay HMAC-SHA384 signing and signature verification helpers.
 - Server-side checkout creation with a 15-minute D1 hold, billing-data persistence, immutable quote snapshot, and signed SimplePay start request.
