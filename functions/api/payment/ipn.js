@@ -32,6 +32,15 @@ export async function onRequestPost({ request, env }) {
     // Unknown references are not acknowledged: SimplePay can retry after
     // transient provisioning/configuration problems.
     if (!payment) return json({ ok: false, error: "Unknown order reference." }, 404);
+    // Once a transaction ID has been stored from the signed /start response,
+    // the IPN must refer to that exact transaction.
+    const paymentDetails = await env.BOOKINGS.prepare(
+      `SELECT provider_transaction_id FROM booking_payments WHERE id = ? LIMIT 1`
+    ).bind(payment.id).first();
+    if (paymentDetails?.provider_transaction_id &&
+        String(paymentDetails.provider_transaction_id) !== String(event.transactionId)) {
+      return json({ ok: false, error: "Transaction reference mismatch." }, 409);
+    }
 
     const now = new Date().toISOString();
     const eventKey = [event.orderRef, event.transactionId, event.status, event.salt].join(":");
