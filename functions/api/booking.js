@@ -48,21 +48,31 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: "Kérjük, adja meg, hányan töltötték be a 18. életévüket." }, 400);
   }
 
-  // Foglaltság ellenőrzése a naptár alapján
-  let calendarNote = "";
+  // Foglaltság ellenőrzése: hiányos vagy hibás naptár esetén nem fogadunk el
+  // foglalást, mert a Szallas.hu-n lévő időpontok ellenőrzése nélkül dupla foglalás
+  // keletkezhetne.
+  const calendarUnavailable = json({
+    ok: false,
+    error: "A foglaltsági naptár jelenleg nem ellenőrizhető teljes körűen. A foglalási kérelmet nem rögzítettük; kérjük, próbálja meg később."
+  }, 503);
   try {
-    const cal = await (await getAvailability({ env })).json();
-    if (!cal.ok) throw new Error("calendar");
-    if (cal.ranges.find(r => checkin < r.end && r.start <= checkout)) {
+    const response = await getAvailability({ env });
+    const cal = await response.json();
+    if (!response.ok || !cal.ok || cal.partial ||
+        !Array.isArray(cal.feeds) || cal.feeds.length === 0 ||
+        cal.feeds.some(feed => !feed.ok)) {
+      return calendarUnavailable;
+    }
+    if (cal.ranges.some(r => checkin < r.end && r.start <= checkout)) {
       return json(
         { ok: false, conflict: true, error: "A kiválasztott időpont sajnos már foglalt. Kérjük, válasszon másik dátumot." },
         409
       );
     }
-    if (cal.partial) calendarNote = "\n\nFIGYELEM: a naptár egy része nem volt elérhető, ellenőrizd kézzel.";
   } catch {
-    calendarNote = "\n\nFIGYELEM: a naptár-ellenőrzés nem sikerült, ellenőrizd kézzel.";
+    return calendarUnavailable;
   }
+  const calendarNote = "";
 
   const ifa = TOURIST_TAX > 0
     ? `Idegenforgalmi adó (helyszínen, készpénzben): ${ad} fő × ${nights} éj × ${TOURIST_TAX} Ft = ${ad * nights * TOURIST_TAX} Ft`
