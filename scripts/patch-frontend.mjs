@@ -234,6 +234,65 @@ html = html.replace(styleEnd, polish + "\n" + styleEnd);
 // Gallery photos are below the fold or inside the photo viewer: defer decode/paint.
 html = html.replace(/<img\b(?![^>]*\bloading=)([^>]*)>/gi, '<img loading="lazy" decoding="async"$1>');
 
+// ---- Optional bot protection: Cloudflare Turnstile ----
+const turnstileSiteKey = (process.env.TURNSTILE_SITEKEY || "").trim();
+if (turnstileSiteKey) {
+  if (!/^[0-9A-Za-z_-]{10,64}$/.test(turnstileSiteKey)) {
+    throw new Error("TURNSTILE_SITEKEY has an unexpected format");
+  }
+  replaceExactlyOnce(
+    '<button type="submit" class="btn go">',
+    '<div id="ts" style="margin:0 0 14px;min-height:65px"></div>\r\n      <button type="submit" class="btn go">',
+    "turnstile container"
+  );
+  replaceExactlyOnce(
+    'website: $("hp").value',
+    'website: $("hp").value, turnstile: tsToken()',
+    "turnstile token in booking payload"
+  );
+  replaceExactlyOnce(
+    '  btn.disabled = true; msg.textContent = "Küldés…";',
+    '  if (!tsToken()) { msg.textContent = "Kérjük, várja meg az automatikus ellenőrzés befejezését, majd próbálja újra."; return; }\r\n  btn.disabled = true; msg.textContent = "Küldés…";',
+    "turnstile client check"
+  );
+  replaceExactlyOnce(
+    'function openB(){bookingReturnFocus=document.activeElement;',
+    'function openB(){tsRender();bookingReturnFocus=document.activeElement;',
+    "render turnstile when booking opens"
+  );
+  const helper = `var TS_KEY = ${JSON.stringify(turnstileSiteKey)}, tsId = null, tsTok = "";
+function tsToken() { return tsTok; }
+function tsReset() { tsTok = ""; try { if (window.turnstile && tsId !== null) window.turnstile.reset(tsId); } catch (x) {} }
+function tsRender() {
+  if (tsId !== null || !window.turnstile || !document.getElementById("ts")) return;
+  tsId = window.turnstile.render("#ts", {
+    sitekey: TS_KEY, language: "hu",
+    callback: function (t) { tsTok = t; },
+    "expired-callback": function () { tsTok = ""; },
+    "error-callback": function () { tsTok = ""; }
+  });
+}
+(function () {
+  var s = document.createElement("script");
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  s.async = true; s.defer = true;
+  s.onload = function () { if (bk.classList.contains("on")) tsRender(); };
+  document.head.appendChild(s);
+})();
+`;
+  replaceExactlyOnce(
+    '$("f").addEventListener("submit", async function(ev){',
+    helper + '$("f").addEventListener("submit", async function(ev){',
+    "turnstile helpers"
+  );
+  replaceExactlyOnce(
+    '} finally { btn.disabled = false; }',
+    '} finally { btn.disabled = false; tsReset(); }',
+    "turnstile reset after submit"
+  );
+  console.log("Turnstile widget enabled for the booking form.");
+}
+
 writeFileSync(path, html, "utf8");
 console.log("Patched frontend: MAX_NIGHTS=14; calendar selection and submit require a complete availability response.");
 // This build-time patch keeps the large image-heavy HTML source unchanged in Git.
