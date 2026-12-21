@@ -94,6 +94,11 @@ export async function onRequestPost({ request, env }) {
     bookingId = inserted.id;
 
     await env.BOOKINGS.prepare(
+      `INSERT INTO booking_checkout_details (booking_id, adults, quote_json)
+       VALUES (?, ?, ?)`
+    ).bind(bookingId, adults, JSON.stringify(price)).run();
+
+    await env.BOOKINGS.prepare(
       `INSERT INTO booking_billing
        (booking_id, billing_name, billing_email, billing_country, billing_postal_code, billing_city, billing_address, billing_tax_number)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
