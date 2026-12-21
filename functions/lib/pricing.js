@@ -4,7 +4,12 @@ export function loadPriceTable(raw) {
   if (!raw) throw new Error("pricing_not_configured");
   let table;
   try { table = JSON.parse(raw); } catch { throw new Error("pricing_config_invalid_json"); }
-  if (!table || table.version !== 1 || table.currency !== "HUF" || !Array.isArray(table.guestBands) || !table.guestBands.length) {
+  if (!table || table.version !== 1 || table.currency !== "HUF" ||
+      !["accommodation_per_night", "per_guest_per_night"].includes(table.rateUnit) ||
+      !Array.isArray(table.weekendDays) || !table.weekendDays.length ||
+      table.weekendDays.some(day => !Number.isInteger(day) || day < 0 || day > 6) ||
+      new Set(table.weekendDays).size !== table.weekendDays.length ||
+      !Array.isArray(table.guestBands) || !table.guestBands.length) {
     throw new Error("pricing_config_invalid");
   }
   const sortedBands = [...table.guestBands].sort((a, b) => a.minGuests - b.minGuests);
@@ -38,7 +43,7 @@ export function loadPriceTable(raw) {
   return table;
 }
 
-export function calculateBookingPrice(table, { checkin, checkout, guests, adults = guests }) {
+export function calculateBookingPrice(table, { checkin, checkout, guests, adults }) {
   if (!DATE_RE.test(checkin || "") || !DATE_RE.test(checkout || "") ||
       !Number.isInteger(guests) || guests < 1 || guests > 12 ||
       !Number.isInteger(adults) || adults < 0 || adults > guests) {
@@ -56,11 +61,15 @@ export function calculateBookingPrice(table, { checkin, checkout, guests, adults
     const date = new Date(Date.parse(checkin + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10);
     const special = (band.specialPeriods || []).find(p => date >= p.from && date < p.to);
     const weekday = new Date(date + "T00:00:00Z").getUTCDay();
-    const isWeekend = weekday === 5 || weekday === 6; // Friday and Saturday night
-    const amountHuf = isWeekend
+    const isWeekend = table.weekendDays.includes(weekday);
+    const baseRateHuf = isWeekend
       ? (special?.weekendHuf ?? band.weekendHuf)
       : (special?.weekdayHuf ?? band.weekdayHuf);
-    nightly.push({ date, amountHuf, specialRate: Boolean(special) });
+    const amountHuf = table.rateUnit === "per_guest_per_night"
+      ? baseRateHuf * guests
+      : baseRateHuf;
+    if (!Number.isSafeInteger(amountHuf)) throw new Error("invalid_nightly_total");
+    nightly.push({ date, baseRateHuf, amountHuf, specialRate: Boolean(special) });
     accommodationHuf += amountHuf;
   }
 
