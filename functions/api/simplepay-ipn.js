@@ -1,4 +1,4 @@
-import { randomSalt, simplePayEndpoint, simplePaySignature, verifySimplePaySignature } from "../lib/simplepay.js";
+import { formatSimplePayTimestamp, randomSalt, simplePayEndpoint, simplePaySignature, verifySimplePaySignature } from "../lib/simplepay.js";
 
 export async function onRequestPost({ request, env }) {
   if (!env.BOOKINGS || !env.SIMPLEPAY_SECRET || !env.SIMPLEPAY_MERCHANT) {
@@ -156,7 +156,7 @@ export async function onRequestPost({ request, env }) {
 function ipnAck(event) {
   return new Response(JSON.stringify({
     ...event,
-    receiveDate: new Date().toISOString(),
+    receiveDate: formatSimplePayTimestamp(new Date()),
   }), {
     status: 200,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
