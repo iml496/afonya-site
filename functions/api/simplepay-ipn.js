@@ -86,7 +86,7 @@ export async function onRequestPost({ request, env }) {
       await env.BOOKINGS.prepare(
         `UPDATE booking_payments
          SET status = 'paid', paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND status IN ('created', 'pending', 'paid')`
+         WHERE id = ? AND status IN ('created', 'pending', 'paid', 'expired', 'cancelled')`
       ).bind(payment.id).run();
 
       await env.BOOKINGS.prepare(
@@ -122,11 +122,16 @@ export async function onRequestPost({ request, env }) {
         console.error("Paid checkout requires manual review", { orderRef, transactionId });
       }
     } else {
-      const paymentStatus = status === "CANCELLED" ? "cancelled" :
-        status === "TIMEOUT" ? "expired" : "refunded";
-      await env.BOOKINGS.prepare(
-        "UPDATE booking_payments SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
-      ).bind(paymentStatus, payment.id).run();
+      if (status === "REVERSED") {
+        await env.BOOKINGS.prepare(
+          "UPDATE booking_payments SET status = 'refunded', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('paid', 'pending')"
+        ).bind(payment.id).run();
+      } else {
+        const paymentStatus = status === "CANCELLED" ? "cancelled" : "expired";
+        await env.BOOKINGS.prepare(
+          "UPDATE booking_payments SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('created', 'pending')"
+        ).bind(paymentStatus, payment.id).run();
+      }
       await env.BOOKINGS.prepare(
         "UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'hold'"
       ).bind(payment.booking_id).run();
