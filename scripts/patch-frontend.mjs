@@ -130,7 +130,7 @@ a:focus-visible, button:focus-visible, .mos>button:focus-visible {
   }
 }
 `;
-html = html.replace(styleEnd, polish + "\\n" + styleEnd);
+html = html.replace(styleEnd, polish + "\n" + styleEnd);
 
 writeFileSync(path, html, "utf8");
 console.log("Patched frontend: MAX_NIGHTS=14; calendar selection and submit require a complete availability response.");
