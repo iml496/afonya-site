@@ -1,6 +1,6 @@
 import { onRequestGet as getAvailability } from "./availability.js";
 import { calculateBookingPrice, loadPriceTable } from "../lib/pricing.js";
-import { randomSalt, simplePayEndpoint, simplePaySignature, verifySimplePaySignature } from "../lib/simplepay.js";
+import { formatSimplePayTimestamp, randomSalt, simplePayEndpoint, simplePaySignature, verifySimplePaySignature } from "../lib/simplepay.js";
 
 const MAX_GUESTS = 12;
 const MIN_NIGHTS = 2;
@@ -65,7 +65,7 @@ export async function onRequestPost({ request, env }) {
 
   const orderRef = "AFONYA-" + crypto.randomUUID();
   const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60000);
-  const timeout = expiresAt.toISOString();
+  const timeout = formatSimplePayTimestamp(expiresAt);
   // D1 expiry comparisons use SQLite datetime('now') (UTC, space-separated).
   const expiresAtDb = timeout.slice(0, 19).replace("T", " ");
   let siteUrl;
