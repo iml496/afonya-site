@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const path = "public/index.html";
 let html = readFileSync(path, "utf8");
@@ -13,13 +14,21 @@ html = html.replace(/data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)/g,
   const key = mime + ":" + encoded;
   if (imageFiles.has(key)) return imageFiles.get(key);
   const extension = mime === "jpeg" ? "jpg" : mime;
-  const filename = "photo-" + String(nextImage++).padStart(2, "0") + "." + extension;
-  writeFileSync(imageDir + "/" + filename, Buffer.from(encoded, "base64"));
+  const bytes = Buffer.from(encoded, "base64");
+  // Content-addressed names prevent browsers/CDNs from reusing stale photos
+  // when a gallery image changes between deployments.
+  const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  const filename = "photo-" + digest + "." + extension;
+  writeFileSync(imageDir + "/" + filename, bytes);
+  nextImage++;
   const url = "/images/" + filename;
   imageFiles.set(key, url);
   return url;
 });
-console.log("Extracted " + imageFiles.size + " embedded images into static assets.");
+if (/data:image\\/(?:jpeg|png|webp|gif);base64,/i.test(html)) {
+  throw new Error("Unconverted embedded image data URI remains in generated HTML");
+}
+console.log("Extracted " + imageFiles.size + " embedded images into content-hashed static assets.");
 
 function replaceExactlyOnce(before, after, label) {
   const first = html.indexOf(before);
