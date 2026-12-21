@@ -38,8 +38,13 @@ export function loadPriceTable(raw) {
       }
     }
   }
-  const taxRate = table.touristTax?.perAdultPerNightHuf ?? 0;
-  if (!Number.isSafeInteger(taxRate) || taxRate < 0) throw new Error("pricing_config_invalid_tax");
+  if (!table.touristTax ||
+      !Number.isSafeInteger(table.touristTax.perAdultPerNightHuf) ||
+      table.touristTax.perAdultPerNightHuf < 0 ||
+      !Number.isInteger(table.touristTax.ageThreshold) ||
+      table.touristTax.ageThreshold < 1) {
+    throw new Error("pricing_config_invalid_tax");
+  }
   return table;
 }
 
@@ -73,7 +78,7 @@ export function calculateBookingPrice(table, { checkin, checkout, guests, adults
     accommodationHuf += amountHuf;
   }
 
-  const touristTaxRate = table.touristTax?.perAdultPerNightHuf ?? 0;
+  const touristTaxRate = table.touristTax.perAdultPerNightHuf;
   const touristTaxHuf = touristTaxRate * adults * nights;
   const totalHuf = accommodationHuf + touristTaxHuf;
   if (!Number.isSafeInteger(totalHuf) || totalHuf <= 0) throw new Error("invalid_total");
