@@ -9,6 +9,9 @@ This branch is intentionally separate from production. Do not merge or deploy th
 - Tourist-tax calculation as a separately itemized amount; defaults to zero only when explicitly omitted from the configuration.
 - Checkout preview endpoint that checks the full iCal + D1 availability response and fails closed when any source is incomplete.
 - SimplePay HMAC-SHA384 signing and signature verification helpers.
+- Server-side checkout creation with a 15-minute D1 hold, billing-data persistence, immutable quote snapshot, and signed SimplePay start request.
+- Signed SimplePay IPN handling, verified server-to-server query, idempotent event processing, and late-payment manual-review handling.
+- A minimal checkout-status endpoint for the browser return page.
 
 ## Price configuration
 
@@ -74,6 +77,8 @@ Expected variables/secrets for the later integration:
 - `SIMPLEPAY_MERCHANT`
 - `SIMPLEPAY_SECRET`
 - `PUBLIC_SITE_URL`
+
+Configure the SimplePay IPN URL in the merchant dashboard as `https://<production-domain>/api/simplepay-ipn`. The IPN payload itself does not include amount/currency; the handler therefore verifies the signed IPN and then performs a signed detailed query before marking a payment as paid.
 
 ## Számlázz.hu
 
