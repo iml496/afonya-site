@@ -75,8 +75,8 @@ export async function onRequestPost({ request, env }) {
   const calendarNote = "";
 
   const ifa = TOURIST_TAX > 0
-    ? `Idegenforgalmi adó (helyszínen, készpénzben): ${ad} fő × ${nights} éj × ${TOURIST_TAX} Ft = ${ad * nights * TOURIST_TAX} Ft`
-    : `Idegenforgalmi adó: ${ad} fő × ${nights} éj (helyszínen, készpénzben fizetendő)`;
+    ? `Idegenforgalmi adó: ${ad} fő × ${nights} éj × ${TOURIST_TAX} Ft = ${ad * nights * TOURIST_TAX} Ft`
+    : "Idegenforgalmi adó: a pontos összeg és fizetési mód egyeztetés alatt.";
 
   const d = {
     checkin, checkout, nights, g, ad, ifa, calendarNote,
@@ -130,11 +130,22 @@ export async function onRequestPost({ request, env }) {
     console.error("Resend owner email failed:", JSON.stringify({
       bookingId, status: owner.status, error: owner.error
     }));
-    // A mentett foglalási kérést e-mail hiba esetén sem töröljük.
+    // Do not leave an invisible request blocking the dates when the owner
+    // was not notified. Keep an audit row, but make the dates available again.
+    try {
+      const released = await env.BOOKINGS.prepare(
+        "UPDATE bookings SET status = 'email_failed' WHERE id = ? AND status = 'request'"
+      ).bind(bookingId).run();
+      if (released.meta?.changes !== 1) {
+        console.error("Could not release unnotified booking request:", JSON.stringify({ bookingId }));
+      }
+    } catch (releaseError) {
+      console.error("Failed to release unnotified booking request:", String(releaseError));
+    }
     return json({
       ok: false,
-      saved: true,
-      error: "A foglalási kérés rögzítésre került, de az értesítés elküldése nem sikerült. Kérjük, próbálja újra később."
+      saved: false,
+      error: "A foglalási kérelmet nem sikerült véglegesíteni, mert a szállásadó értesítése nem ment ki. Kérjük, próbálja újra később."
     }, 502);
   }
 
@@ -212,7 +223,7 @@ ${stayTable([
   ["Vendégek", `${d.g} fő`],
   ["Idegenforgalmi adó", esc(d.ifa)],
 ])}
-<p style="margin:12px 0 0;color:#5b6a5f;font-size:14px">Az idegenforgalmi adót a helyszínen, készpénzben kell megfizetni.</p>
+<p style="margin:12px 0 0;color:#5b6a5f;font-size:14px">Az idegenforgalmi adó pontos összegéről és fizetési módjáról a szállásadó ad tájékoztatást.</p>
 <p style="margin:16px 0 0">Üdvözlettel,<br>Áfonya Vendégház</p>`);
 }
 
