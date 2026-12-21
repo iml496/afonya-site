@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculateBookingPrice, loadPriceTable } from "../functions/lib/pricing.js";
-import { simplePaySignature, verifySimplePaySignature } from "../functions/lib/simplepay.js";
+import { formatSimplePayTimestamp, simplePaySignature, verifySimplePaySignature } from "../functions/lib/simplepay.js";
 
 const table = {
   version: 1,
@@ -53,4 +53,13 @@ test("SimplePay signature uses HMAC-SHA384 and verifies exact request bytes", as
   assert.equal(signature, "OTbZKwcHBe5Hbx5GJisQbPj6CGECgSBJmPdZAxdYfAxqCR0C5CbD+6uWK9kzQ+nz");
   assert.equal(await verifySimplePaySignature(secret, body, signature), true);
   assert.equal(await verifySimplePaySignature(secret, body + " ", signature), false);
+});
+
+
+test("SimplePay timestamps omit milliseconds and use explicit UTC offset", () => {
+  assert.equal(
+    formatSimplePayTimestamp(new Date("2026-12-21T14:00:00.123Z")),
+    "2026-12-21T14:00:00+00:00"
+  );
+  assert.throws(() => formatSimplePayTimestamp("not-a-date"), /simplepay_timestamp_invalid/);
 });
