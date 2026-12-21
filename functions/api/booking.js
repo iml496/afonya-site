@@ -1,4 +1,4 @@
-import { onRequestGet as getAvailability } from "./availability.js";
+import { loadAvailability } from "./availability.js";
 
 // ---- Beállítások (később módosítható) ----
 const MAX_GUESTS = 12;
@@ -21,6 +21,14 @@ export async function onRequestPost({ request, env }) {
 
   // Csapda mező: a botok kitöltik, az emberek nem
   if (data.website) return json({ ok: true });
+
+  // Cloudflare Turnstile: only enforced when the server secret is configured.
+  if (env.TURNSTILE_SECRET) {
+    const human = await verifyTurnstile(env, data.turnstile, request.headers.get("CF-Connecting-IP"));
+    if (!human) {
+      return json({ ok: false, error: "Az ellenőrzés nem sikerült. Kérjük, frissítse az oldalt, és próbálja újra." }, 400);
+    }
+  }
 
   const { checkin, checkout, guests, adults, name, email, phone, note } = data;
   const dateRe = /^\d{4}-\d{2}-\d{2}$/;
@@ -59,9 +67,8 @@ export async function onRequestPost({ request, env }) {
     error: "A foglaltsági naptár jelenleg nem ellenőrizhető teljes körűen. A foglalási kérelmet nem rögzítettük; kérjük, próbálja meg később."
   }, 503);
   try {
-    const response = await getAvailability({ env });
-    const cal = await response.json();
-    if (!response.ok || !cal.ok || cal.partial ||
+    const { status, data: cal } = await loadAvailability(env);
+    if (status !== 200 || !cal.ok || cal.partial ||
         !Array.isArray(cal.feeds) || cal.feeds.length === 0 ||
         cal.feeds.some(feed => !feed.ok)) {
       return calendarUnavailable;
@@ -83,7 +90,7 @@ export async function onRequestPost({ request, env }) {
 
   const d = {
     checkin, checkout, nights, g, ad, ifa, calendarNote,
-    name: String(name).trim(), email, phone: phone || "", note: note || "",
+    name: String(name).trim(), email, phone: String(phone || "").trim(), note: String(note || "").trim(),
   };
 
   // A foglalási kérés mentése D1-be. Az INSERT ... SELECT egyetlen atomi
@@ -96,8 +103,8 @@ export async function onRequestPost({ request, env }) {
   let bookingId;
   try {
     const saved = await env.BOOKINGS.prepare(
-      `INSERT INTO bookings (checkin, checkout, status, name, email, guests, expires_at)
-       SELECT ?, ?, 'request', ?, ?, ?, datetime('now', '+48 hours')
+      `INSERT INTO bookings (checkin, checkout, status, name, email, guests, expires_at, phone, note, adults)
+       SELECT ?, ?, 'request', ?, ?, ?, datetime('now', '+48 hours'), ?, ?, ?
        WHERE NOT EXISTS (
          SELECT 1 FROM bookings
          WHERE checkout >= ? AND checkin <= ?
@@ -107,7 +114,7 @@ export async function onRequestPost({ request, env }) {
              OR (status = 'hold' AND expires_at > datetime('now'))
            )
        )`
-    ).bind(checkin, checkout, d.name, email, g, checkin, checkout).run();
+    ).bind(checkin, checkout, d.name, email, g, d.phone, d.note, ad, checkin, checkout).run();
 
     if (saved.meta?.changes !== 1) {
       return json(
@@ -248,6 +255,24 @@ function ownerText(d) {
 
 function guestText(d) {
   return `Kedves ${d.name}!\n\nMegkaptuk a foglalási kérését. Ez még nem végleges foglalás, azt e-mailben visszaigazoljuk (legkésőbb 48 órán belül).\n\nÉrkezés: ${d.checkin}\nTávozás: ${d.checkout} (${d.nights} éj)\nVendégek: ${d.g} fő\n${d.ifa}\n\nAz idegenforgalmi adó pontos összegéről és fizetési módjáról a szállásadó ad tájékoztatást.\n\nÜdvözlettel,\nÁfonya Vendégház`;
+}
+
+async function verifyTurnstile(env, token, ip) {
+  if (typeof token !== "string" || !token || token.length > 2048) return false;
+  try {
+    const form = new FormData();
+    form.append("secret", env.TURNSTILE_SECRET);
+    form.append("response", token);
+    if (ip) form.append("remoteip", ip);
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST", body: form, signal: AbortSignal.timeout(8000),
+    });
+    const result = await r.json();
+    return result?.success === true;
+  } catch (error) {
+    console.error("Turnstile verification failed:", String(error));
+    return false;
+  }
 }
 
 async function send(env, payload) {
