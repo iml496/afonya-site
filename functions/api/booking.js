@@ -247,7 +247,7 @@ function ownerText(d) {
 }
 
 function guestText(d) {
-  return `Kedves ${d.name}!\n\nMegkaptuk a foglalási kérését. Ez még nem végleges foglalás, azt e-mailben visszaigazoljuk (legkésőbb 48 órán belül).\n\nÉrkezés: ${d.checkin}\nTávozás: ${d.checkout} (${d.nights} éj)\nVendégek: ${d.g} fő\n${d.ifa}\n\nAz idegenforgalmi adót a helyszínen, készpénzben kell megfizetni.\n\nÜdvözlettel,\nÁfonya Vendégház`;
+  return `Kedves ${d.name}!\n\nMegkaptuk a foglalási kérését. Ez még nem végleges foglalás, azt e-mailben visszaigazoljuk (legkésőbb 48 órán belül).\n\nÉrkezés: ${d.checkin}\nTávozás: ${d.checkout} (${d.nights} éj)\nVendégek: ${d.g} fő\n${d.ifa}\n\nAz idegenforgalmi adó pontos összegéről és fizetési módjáról a szállásadó ad tájékoztatást.\n\nÜdvözlettel,\nÁfonya Vendégház`;
 }
 
 async function send(env, payload) {
