@@ -122,7 +122,7 @@ export async function onRequestPost({ request, env }) {
       const paymentStatus = status === "CANCELLED" ? "cancelled" :
         status === "TIMEOUT" ? "expired" : "refunded";
       await env.BOOKINGS.prepare(
-        "UPDATE booking_payments SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status != 'paid'"
+        "UPDATE booking_payments SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
       ).bind(paymentStatus, payment.id).run();
       await env.BOOKINGS.prepare(
         "UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'hold'"
