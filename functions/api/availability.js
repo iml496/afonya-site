@@ -45,8 +45,10 @@ export async function onRequestGet({ env }) {
   // feed means we cannot safely advertise availability.
   if (failed > 0 || urls.length === 0) partial = true;
 
-  // 2) saját foglalások az adatbázisból
-  if (env.BOOKINGS) {
+  // 2) saját foglalások az adatbázisból. D1 nélkül a naptár nem teljes.
+  if (!env.BOOKINGS) {
+    partial = true;
+  } else {
     try {
       const { results } = await env.BOOKINGS.prepare(
         `SELECT checkin AS start, checkout AS end FROM bookings
