@@ -86,6 +86,12 @@ replaceExactlyOnce(
 );
 
 
+replaceExactlyOnce(
+  'msg.textContent = "Köszönjük! A foglalási kérését megkaptuk, hamarosan válaszolunk.";',
+  'msg.textContent = d.guestEmailSent === false ? "A foglalási kérelmet rögzítettük, de az automatikus visszaigazoló e-mailt nem sikerült elküldeni. A szállásadó hamarosan visszajelez." : "Köszönjük! A foglalási kérését megkaptuk, hamarosan válaszolunk.";',
+  "guest email delivery feedback"
+);
+
 const styleEnd = "</style>";
 if (html.split(styleEnd).length !== 2) throw new Error("Expected exactly one page style block");
 const polish = `
