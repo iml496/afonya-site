@@ -1,0 +1,75 @@
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function loadPriceTable(raw) {
+  if (!raw) throw new Error("pricing_not_configured");
+  let table;
+  try { table = JSON.parse(raw); } catch { throw new Error("pricing_config_invalid_json"); }
+  if (!table || table.version !== 1 || table.currency !== "HUF" || !Array.isArray(table.guestBands) || !table.guestBands.length) {
+    throw new Error("pricing_config_invalid");
+  }
+  for (const band of table.guestBands) {
+    if (!Number.isInteger(band.minGuests) || !Number.isInteger(band.maxGuests) ||
+        band.minGuests < 1 || band.maxGuests < band.minGuests ||
+        !validRate(band.weekdayHuf) || !validRate(band.weekendHuf)) {
+      throw new Error("pricing_config_invalid_band");
+    }
+    if (band.specialPeriods !== undefined && !Array.isArray(band.specialPeriods)) {
+      throw new Error("pricing_config_invalid_special_periods");
+    }
+    for (const period of band.specialPeriods || []) {
+      if (!DATE_RE.test(period.from || "") || !DATE_RE.test(period.to || "") ||
+          period.to <= period.from || !validRate(period.weekdayHuf) || !validRate(period.weekendHuf)) {
+        throw new Error("pricing_config_invalid_special_period");
+      }
+    }
+  }
+  const taxRate = table.touristTax?.perAdultPerNightHuf ?? 0;
+  if (!Number.isSafeInteger(taxRate) || taxRate < 0) throw new Error("pricing_config_invalid_tax");
+  return table;
+}
+
+export function calculateBookingPrice(table, { checkin, checkout, guests, adults = guests }) {
+  if (!DATE_RE.test(checkin || "") || !DATE_RE.test(checkout || "") ||
+      !Number.isInteger(guests) || guests < 1 || guests > 12 ||
+      !Number.isInteger(adults) || adults < 0 || adults > guests) {
+    throw new Error("invalid_booking_details");
+  }
+  const band = table.guestBands.find(x => guests >= x.minGuests && guests <= x.maxGuests);
+  if (!band) throw new Error("guest_band_not_configured");
+
+  const nights = Math.round((Date.parse(checkout + "T00:00:00Z") - Date.parse(checkin + "T00:00:00Z")) / 86400000);
+  if (nights < 1 || nights > 14) throw new Error("invalid_night_count");
+
+  const nightly = [];
+  let accommodationHuf = 0;
+  for (let i = 0; i < nights; i++) {
+    const date = new Date(Date.parse(checkin + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10);
+    const special = (band.specialPeriods || []).find(p => date >= p.from && date < p.to);
+    const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+    const isWeekend = weekday === 5 || weekday === 6; // Friday and Saturday night
+    const amountHuf = isWeekend
+      ? (special?.weekendHuf ?? band.weekendHuf)
+      : (special?.weekdayHuf ?? band.weekdayHuf);
+    nightly.push({ date, amountHuf, specialRate: Boolean(special) });
+    accommodationHuf += amountHuf;
+  }
+
+  const touristTaxRate = table.touristTax?.perAdultPerNightHuf ?? 0;
+  const touristTaxHuf = touristTaxRate * adults * nights;
+  const totalHuf = accommodationHuf + touristTaxHuf;
+  if (!Number.isSafeInteger(totalHuf) || totalHuf <= 0) throw new Error("invalid_total");
+
+  return {
+    currency: "HUF",
+    guests,
+    nights,
+    accommodationHuf,
+    touristTax: { ratePerAdultPerNightHuf: touristTaxRate, adults, amountHuf: touristTaxHuf },
+    totalHuf,
+    nightly,
+  };
+}
+
+function validRate(value) {
+  return Number.isSafeInteger(value) && value > 0;
+}
