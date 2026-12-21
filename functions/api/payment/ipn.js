@@ -79,6 +79,12 @@ export async function onRequestPost({ request, env }) {
          WHERE id = ? AND status = 'hold'
            AND EXISTS (SELECT 1 FROM booking_payments WHERE id = ? AND status = 'failed')`
       ).bind(payment.booking_id, payment.id),
+      env.BOOKINGS.prepare(
+        `UPDATE bookings
+         SET status = 'cancelled'
+         WHERE id = ? AND status = 'confirmed'
+           AND EXISTS (SELECT 1 FROM booking_payments WHERE id = ? AND status = 'refunded')`
+      ).bind(payment.booking_id, payment.id),
     ]);
 
     const ack = { ...event, receiveDate: now };
