@@ -93,13 +93,16 @@ export async function onRequestPost({ request, env }) {
   let bookingId;
   try {
     const saved = await env.BOOKINGS.prepare(
-      `INSERT INTO bookings (checkin, checkout, status, name, email, guests)
-       SELECT ?, ?, 'request', ?, ?, ?
+      `INSERT INTO bookings (checkin, checkout, status, name, email, guests, expires_at)
+       SELECT ?, ?, 'request', ?, ?, ?, datetime('now', '+48 hours')
        WHERE NOT EXISTS (
          SELECT 1 FROM bookings
          WHERE checkout >= ? AND checkin <= ?
-           AND (status IN ('request', 'confirmed')
-                OR (status = 'hold' AND expires_at > datetime('now')))
+           AND (
+             status = 'confirmed'
+             OR (status = 'request' AND COALESCE(expires_at, datetime(created_at, '+48 hours')) > datetime('now'))
+             OR (status = 'hold' AND expires_at > datetime('now'))
+           )
        )`
     ).bind(checkin, checkout, d.name, email, g, checkin, checkout).run();
 
