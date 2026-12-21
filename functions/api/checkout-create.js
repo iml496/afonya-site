@@ -172,7 +172,7 @@ export async function onRequestPost({ request, env }) {
     const expectedHost = env.SIMPLEPAY_ENV === "production" ? "secure.simplepay.hu" : "sandbox.simplepay.hu";
     const paymentUrl = new URL(result.paymentUrl);
     if (paymentUrl.protocol !== "https:" || paymentUrl.hostname !== expectedHost ||
-        !result.transactionId || result.orderRef !== orderRef) {
+        !result.transactionId || (result.orderRef && result.orderRef !== orderRef)) {
       throw new Error("simplepay_response_invalid");
     }
 
