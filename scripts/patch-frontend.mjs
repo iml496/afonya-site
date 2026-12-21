@@ -1,7 +1,25 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 const path = "public/index.html";
 let html = readFileSync(path, "utf8");
+
+// Move embedded image payloads into separate static files. This keeps the HTML
+// small and lets the browser genuinely defer gallery image downloads.
+const imageDir = "public/images";
+mkdirSync(imageDir, { recursive: true });
+const imageFiles = new Map();
+let nextImage = 1;
+html = html.replace(/data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)/g, (match, mime, encoded) => {
+  const key = mime + ":" + encoded;
+  if (imageFiles.has(key)) return imageFiles.get(key);
+  const extension = mime === "jpeg" ? "jpg" : mime;
+  const filename = "photo-" + String(nextImage++).padStart(2, "0") + "." + extension;
+  writeFileSync(imageDir + "/" + filename, Buffer.from(encoded, "base64"));
+  const url = "/images/" + filename;
+  imageFiles.set(key, url);
+  return url;
+});
+console.log("Extracted " + imageFiles.size + " embedded images into static assets.");
 
 function replaceExactlyOnce(before, after, label) {
   const first = html.indexOf(before);
@@ -10,6 +28,12 @@ function replaceExactlyOnce(before, after, label) {
   }
   html = html.slice(0, first) + after + html.slice(first + before.length);
 }
+
+replaceExactlyOnce(
+  '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+  '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\r\n<meta name="description" content="Pihenjen az Őrség szívében, az Áfonya Vendégházban, Őriszentpéteren. Cserépkályhás nappali, felszerelt konyha, több hálószoba és hangulatos kert várja.">\r\n<meta name="robots" content="index,follow,max-image-preview:large">\r\n<meta name="theme-color" content="#2f5d3a">\r\n<meta property="og:type" content="website">\r\n<meta property="og:locale" content="hu_HU">\r\n<meta property="og:site_name" content="Áfonya Vendégház">\r\n<meta property="og:title" content="Áfonya Vendégház – Őriszentpéter, Őrség">\r\n<meta property="og:description" content="Pihenjen az Őrség szívében, az Áfonya Vendégházban. Ismerje meg a házat, a kertet és a környék látnivalóit.">\r\n<meta name="twitter:card" content="summary">',
+  "SEO and social metadata"
+);
 
 replaceExactlyOnce(
   "var MIN_NIGHTS = 2, MAX_NIGHTS = 60, SAME_DAY = false;",
@@ -92,6 +116,12 @@ replaceExactlyOnce(
   "guest email delivery feedback"
 );
 
+replaceExactlyOnce(
+  '  <p>📞 <a href="tel:+36000000000" id="tel">+36 00 000 0000</a></p>\r\n  <p>✉️ <a href="mailto:info@pelda.hu" id="mail">info@pelda.hu</a></p>',
+  '  <p>Elérhetőség és közvetlen foglalás: <a href="https://szallas.hu/afonya-vendeghaz-oriszentpeter" target="_blank" rel="noopener">Áfonya Vendégház a Szallas.hu oldalon</a>.</p>',
+  "placeholder contact details"
+);
+
 const styleEnd = "</style>";
 if (html.split(styleEnd).length !== 2) throw new Error("Expected exactly one page style block");
 const polish = `
@@ -137,6 +167,9 @@ a:focus-visible, button:focus-visible, .mos>button:focus-visible {
 }
 `;
 html = html.replace(styleEnd, polish + "\n" + styleEnd);
+
+// Gallery photos are below the fold or inside the photo viewer: defer decode/paint.
+html = html.replace(/<img\b(?![^>]*\bloading=)([^>]*)>/gi, '<img loading="lazy" decoding="async"$1>');
 
 writeFileSync(path, html, "utf8");
 console.log("Patched frontend: MAX_NIGHTS=14; calendar selection and submit require a complete availability response.");
