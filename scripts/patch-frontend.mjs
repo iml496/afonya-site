@@ -1,7 +1,25 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 const path = "public/index.html";
 let html = readFileSync(path, "utf8");
+
+// Move embedded image payloads into separate static files. This keeps the HTML
+// small and lets the browser genuinely defer gallery image downloads.
+const imageDir = "public/images";
+mkdirSync(imageDir, { recursive: true });
+const imageFiles = new Map();
+let nextImage = 1;
+html = html.replace(/data:image\\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)/g, (match, mime, encoded) => {
+  const key = mime + ":" + encoded;
+  if (imageFiles.has(key)) return imageFiles.get(key);
+  const extension = mime === "jpeg" ? "jpg" : mime;
+  const filename = "photo-" + String(nextImage++).padStart(2, "0") + "." + extension;
+  writeFileSync(imageDir + "/" + filename, Buffer.from(encoded, "base64"));
+  const url = "/images/" + filename;
+  imageFiles.set(key, url);
+  return url;
+});
+console.log("Extracted " + imageFiles.size + " embedded images into static assets.");
 
 function replaceExactlyOnce(before, after, label) {
   const first = html.indexOf(before);
