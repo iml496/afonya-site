@@ -142,7 +142,7 @@ export async function onRequestPost({ request, env }) {
     methods: ["CARD"],
     total: String(price.totalHuf),
     timeout,
-    url: siteUrl + "/?payment=return",
+    url: siteUrl + "/?payment=return&orderRef=" + encodeURIComponent(orderRef),
     invoice: {
       name: billing.billing_name,
       company: billing.billing_company,
@@ -176,11 +176,14 @@ export async function onRequestPost({ request, env }) {
       throw new Error("simplepay_response_invalid");
     }
 
-    await env.BOOKINGS.prepare(
+    const paymentUpdated = await env.BOOKINGS.prepare(
       `UPDATE booking_payments
        SET status = 'pending', provider_transaction_id = ?, payment_url = ?, updated_at = CURRENT_TIMESTAMP
        WHERE order_ref = ? AND status = 'created'`
     ).bind(String(result.transactionId), paymentUrl.href, orderRef).run();
+    if ((paymentUpdated.meta?.changes || 0) !== 1) {
+      throw new Error("checkout_payment_record_not_updated");
+    }
 
     return json({
       ok: true,
