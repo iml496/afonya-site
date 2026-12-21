@@ -1,4 +1,4 @@
-import { onRequestGet as getAvailability } from "./availability.js";
+import { loadAvailability } from "./availability.js";
 import { calculateBookingPrice, loadPriceTable } from "../lib/pricing.js";
 
 const MAX_GUESTS = 12;
@@ -47,9 +47,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   try {
-    const response = await getAvailability({ env });
-    const calendar = await response.json();
-    if (!response.ok || !calendar.ok || calendar.partial ||
+    const availability = await loadAvailability(env);
+    const calendar = availability.data;
+    if (availability.status !== 200 || !calendar.ok || calendar.partial ||
         !Array.isArray(calendar.feeds) || calendar.feeds.length === 0 ||
         calendar.feeds.some(feed => !feed.ok)) {
       return json({ ok: false, error: "A foglaltsági naptár jelenleg nem ellenőrizhető teljes körűen." }, 503);
