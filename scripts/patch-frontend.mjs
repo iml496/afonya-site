@@ -9,7 +9,7 @@ const imageDir = "public/images";
 mkdirSync(imageDir, { recursive: true });
 const imageFiles = new Map();
 let nextImage = 1;
-html = html.replace(/data:image\\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)/g, (match, mime, encoded) => {
+html = html.replace(/data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)/g, (match, mime, encoded) => {
   const key = mime + ":" + encoded;
   if (imageFiles.has(key)) return imageFiles.get(key);
   const extension = mime === "jpeg" ? "jpg" : mime;
