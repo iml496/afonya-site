@@ -7,6 +7,12 @@ export function loadPriceTable(raw) {
   if (!table || table.version !== 1 || table.currency !== "HUF" || !Array.isArray(table.guestBands) || !table.guestBands.length) {
     throw new Error("pricing_config_invalid");
   }
+  const sortedBands = [...table.guestBands].sort((a, b) => a.minGuests - b.minGuests);
+  for (let i = 1; i < sortedBands.length; i++) {
+    if (sortedBands[i].minGuests <= sortedBands[i - 1].maxGuests) {
+      throw new Error("pricing_config_overlapping_guest_bands");
+    }
+  }
   for (const band of table.guestBands) {
     if (!Number.isInteger(band.minGuests) || !Number.isInteger(band.maxGuests) ||
         band.minGuests < 1 || band.maxGuests < band.minGuests ||
@@ -16,8 +22,12 @@ export function loadPriceTable(raw) {
     if (band.specialPeriods !== undefined && !Array.isArray(band.specialPeriods)) {
       throw new Error("pricing_config_invalid_special_periods");
     }
+    const periods = [...(band.specialPeriods || [])].sort((a, b) => a.from.localeCompare(b.from));
+    for (let i = 1; i < periods.length; i++) {
+      if (periods[i].from < periods[i - 1].to) throw new Error("pricing_config_overlapping_special_periods");
+    }
     for (const period of band.specialPeriods || []) {
-      if (!DATE_RE.test(period.from || "") || !DATE_RE.test(period.to || "") ||
+      if (!validDate(period.from) || !validDate(period.to) ||
           period.to <= period.from || !validRate(period.weekdayHuf) || !validRate(period.weekendHuf)) {
         throw new Error("pricing_config_invalid_special_period");
       }
@@ -68,6 +78,12 @@ export function calculateBookingPrice(table, { checkin, checkout, guests, adults
     totalHuf,
     nightly,
   };
+}
+
+function validDate(value) {
+  if (!DATE_RE.test(value || "")) return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 function validRate(value) {
