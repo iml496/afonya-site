@@ -3,19 +3,19 @@ import { readFileSync, writeFileSync } from "node:fs";
 const path = "public/index.html";
 let html = readFileSync(path, "utf8");
 
-function replaceExactlyOnce(
-  '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
-  '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\\r\\n<meta name="description" content="Pihenjen az Őrség szívében, az Áfonya Vendégházban, Őriszentpéteren. Cserépkályhás nappali, felszerelt konyha, több hálószoba és hangulatos kert várja.">\\r\\n<meta name="robots" content="index,follow,max-image-preview:large">\\r\\n<meta name="theme-color" content="#2f5d3a">\\r\\n<meta property="og:type" content="website">\\r\\n<meta property="og:locale" content="hu_HU">\\r\\n<meta property="og:site_name" content="Áfonya Vendégház">\\r\\n<meta property="og:title" content="Áfonya Vendégház – Őriszentpéter, Őrség">\\r\\n<meta property="og:description" content="Pihenjen az Őrség szívében, az Áfonya Vendégházban. Ismerje meg a házat, a kertet és a környék látnivalóit.">\\r\\n<meta name="twitter:card" content="summary">',
-  "SEO and social metadata"
-);
-
-replaceExactlyOnce(before, after, label) {
+function replaceExactlyOnce(before, after, label) {
   const first = html.indexOf(before);
   if (first < 0 || html.indexOf(before, first + before.length) >= 0) {
     throw new Error(`Expected exactly one occurrence of ${label}`);
   }
   html = html.slice(0, first) + after + html.slice(first + before.length);
 }
+
+replaceExactlyOnce(
+  '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+  '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\r\n<meta name="description" content="Pihenjen az Őrség szívében, az Áfonya Vendégházban, Őriszentpéteren. Cserépkályhás nappali, felszerelt konyha, több hálószoba és hangulatos kert várja.">\r\n<meta name="robots" content="index,follow,max-image-preview:large">\r\n<meta name="theme-color" content="#2f5d3a">\r\n<meta property="og:type" content="website">\r\n<meta property="og:locale" content="hu_HU">\r\n<meta property="og:site_name" content="Áfonya Vendégház">\r\n<meta property="og:title" content="Áfonya Vendégház – Őriszentpéter, Őrség">\r\n<meta property="og:description" content="Pihenjen az Őrség szívében, az Áfonya Vendégházban. Ismerje meg a házat, a kertet és a környék látnivalóit.">\r\n<meta name="twitter:card" content="summary">',
+  "SEO and social metadata"
+);
 
 replaceExactlyOnce(
   "var MIN_NIGHTS = 2, MAX_NIGHTS = 60, SAME_DAY = false;",
