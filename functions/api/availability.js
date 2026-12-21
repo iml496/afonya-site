@@ -1,7 +1,8 @@
 // Foglalt éjszakák: szallas.hu iCal + a saját adatbázis (D1, BOOKINGS)
 export async function onRequestGet({ env }) {
   const { status, data } = await loadAvailability(env);
-  return json(data, status);
+  const { ranges, partial, error, updated } = data;
+  return json({ ok: data.ok, ranges, partial, error, updated }, status);
 }
 
 export async function loadAvailability(env) {
