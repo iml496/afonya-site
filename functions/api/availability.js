@@ -53,8 +53,11 @@ export async function onRequestGet({ env }) {
       const { results } = await env.BOOKINGS.prepare(
         `SELECT checkin AS start, checkout AS end FROM bookings
          WHERE checkout > ?
-           AND (status IN ('request', 'confirmed')
-                OR (status = 'hold' AND expires_at > datetime('now')))`
+           AND (
+             status = 'confirmed'
+             OR (status = 'request' AND COALESCE(expires_at, datetime(created_at, '+48 hours')) > datetime('now'))
+             OR (status = 'hold' AND expires_at > datetime('now'))
+           )`
       ).bind(today).all();
       ranges = ranges.concat(results);
     } catch {
