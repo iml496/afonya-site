@@ -1,4 +1,4 @@
-import { onRequestGet as getAvailability } from "./availability.js";
+import { loadAvailability } from "./availability.js";
 import { calculateBookingPrice, loadPriceTable } from "../lib/pricing.js";
 import { formatSimplePayTimestamp, randomSalt, simplePayEndpoint, simplePaySignature, verifySimplePaySignature } from "../lib/simplepay.js";
 
@@ -49,9 +49,9 @@ export async function onRequestPost({ request, env }) {
 
   let calendar;
   try {
-    const response = await getAvailability({ env });
-    calendar = await response.json();
-    if (!response.ok || !calendar.ok || calendar.partial ||
+    const availability = await loadAvailability(env);
+    calendar = availability.data;
+    if (availability.status !== 200 || !calendar.ok || calendar.partial ||
         !Array.isArray(calendar.feeds) || calendar.feeds.length === 0 ||
         calendar.feeds.some(feed => !feed.ok)) {
       return json({ ok: false, error: "A foglaltsági naptár nem ellenőrizhető teljes körűen." }, 503);
