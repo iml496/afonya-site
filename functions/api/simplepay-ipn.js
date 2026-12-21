@@ -106,17 +106,20 @@ export async function onRequestPost({ request, env }) {
            )`
       ).bind(payment.booking_id).run();
 
-      if ((confirmed.meta?.changes || 0) === 0) {
-        await env.BOOKINGS.prepare(
-          "UPDATE bookings SET status = 'payment_review' WHERE id = ? AND status IN ('hold', 'cancelled')"
-        ).bind(payment.booking_id).run();
-        console.error("Paid checkout requires manual review", { orderRef, transactionId });
-      } else {
+      const bookingState = await env.BOOKINGS.prepare(
+        "SELECT status FROM bookings WHERE id = ?"
+      ).bind(payment.booking_id).first();
+      if (bookingState?.status === "confirmed") {
         await env.BOOKINGS.prepare(
           `INSERT INTO booking_invoices (booking_id, provider, status)
            VALUES (?, 'szamlazz_hu', 'pending')
            ON CONFLICT(booking_id) DO NOTHING`
         ).bind(payment.booking_id).run();
+      } else {
+        await env.BOOKINGS.prepare(
+          "UPDATE bookings SET status = 'payment_review' WHERE id = ? AND status IN ('hold', 'cancelled')"
+        ).bind(payment.booking_id).run();
+        console.error("Paid checkout requires manual review", { orderRef, transactionId });
       }
     } else {
       const paymentStatus = status === "CANCELLED" ? "cancelled" :
