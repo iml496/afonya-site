@@ -86,14 +86,6 @@ replaceExactlyOnce(
 );
 
 
-replaceExactlyOnce(
-  \`    : a ? "Válassza ki a távozás napját (legalább " + MIN_NIGHTS + " éjszaka)."\r
-    : "Válassza ki az érkezés napját. A foglalt napok nem választhatók, minimum " + MIN_NIGHTS + " éjszaka.";\`,
-  \`    : a ? "Válassza ki a távozás napját (" + MIN_NIGHTS + "–" + MAX_NIGHTS + " éjszaka)."
-    : "Válassza ki az érkezés napját. A foglalt napok nem választhatók (" + MIN_NIGHTS + "–" + MAX_NIGHTS + " éjszaka).";\`,
-  "booking length helper text"
-);
-
 const styleEnd = "</style>";
 if (html.split(styleEnd).length !== 2) throw new Error("Expected exactly one page style block");
 const polish = `
