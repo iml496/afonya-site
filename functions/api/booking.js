@@ -140,10 +140,22 @@ export async function onRequestPost({ request, env }) {
         "UPDATE bookings SET status = 'email_failed' WHERE id = ? AND status = 'request'"
       ).bind(bookingId).run();
       if (released.meta?.changes !== 1) {
-        console.error("Could not release unnotified booking request:", JSON.stringify({ bookingId }));
+        const removed = await env.BOOKINGS.prepare(
+          "DELETE FROM bookings WHERE id = ? AND status = 'request'"
+        ).bind(bookingId).run();
+        if (removed.meta?.changes !== 1) {
+          console.error("Could not release unnotified booking request:", JSON.stringify({ bookingId }));
+        }
       }
     } catch (releaseError) {
-      console.error("Failed to release unnotified booking request:", String(releaseError));
+      console.error("Failed to mark unnotified booking request:", String(releaseError));
+      try {
+        await env.BOOKINGS.prepare(
+          "DELETE FROM bookings WHERE id = ? AND status = 'request'"
+        ).bind(bookingId).run();
+      } catch (deleteError) {
+        console.error("Failed to delete unnotified booking request:", String(deleteError));
+      }
     }
     return json({
       ok: false,
