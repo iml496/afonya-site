@@ -21,7 +21,7 @@ export async function onRequestPost({ request, env }) {
 
   const { checkin, checkout } = data;
   const guests = Number(data.guests);
-  const adults = data.adults === undefined ? guests : Number(data.adults);
+  const adults = Number(data.adults);
   const billing = validateBilling(data.billing);
   if (!billing) return json({ ok: false, error: "Kérjük, ellenőrizze a számlázási adatokat." }, 400);
   if (!DATE_RE.test(checkin || "") || !DATE_RE.test(checkout || "") ||
