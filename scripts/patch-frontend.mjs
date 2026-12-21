@@ -85,6 +85,53 @@ replaceExactlyOnce(
   "booking submit validation"
 );
 
+
+const styleEnd = "</style>";
+if (html.split(styleEnd).length !== 2) throw new Error("Expected exactly one page style block");
+const polish = `
+/* Áfonya – subtle interaction and accessibility polish */
+@keyframes afonya-hero-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero .badge { animation: afonya-hero-in .65s ease both; animation-delay: .04s; }
+.hero h1 { animation: afonya-hero-in .65s ease both; animation-delay: .12s; }
+.hero p { animation: afonya-hero-in .65s ease both; animation-delay: .20s; }
+.hero .btn { animation: afonya-hero-in .65s ease both; animation-delay: .28s; }
+.btn, nav a.keep, .mos .all, .cal .cn {
+  transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.card, .pc, .ev {
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+.cal .d:not(:disabled) { transition: background-color .15s ease, outline-color .15s ease; }
+a:focus-visible, button:focus-visible, .mos>button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (hover:hover) and (pointer:fine) {
+  .btn:hover, nav a.keep:hover, .mos .all:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0,0,0,.16);
+  }
+  .card:hover, .pc:hover, .ev:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 32px rgba(0,0,0,.13);
+    border-color: var(--green);
+  }
+  .cal .cn:not(:disabled):hover { transform: scale(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+`;
+html = html.replace(styleEnd, polish + "\\n" + styleEnd);
+
 writeFileSync(path, html, "utf8");
 console.log("Patched frontend: MAX_NIGHTS=14; calendar selection and submit require a complete availability response.");
 // This build-time patch keeps the large image-heavy HTML source unchanged in Git.
