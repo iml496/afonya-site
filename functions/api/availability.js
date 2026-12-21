@@ -1,5 +1,11 @@
 // Foglalt éjszakák: szallas.hu iCal + a saját adatbázis (D1, BOOKINGS)
 export async function onRequestGet({ env }) {
+  const { status, data } = await loadAvailability(env);
+  const { ranges, partial, error, updated } = data;
+  return json({ ok: data.ok, ranges, partial, error, updated }, status);
+}
+
+export async function loadAvailability(env) {
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Budapest" });
   let ranges = [];
   let partial = false;
@@ -71,14 +77,17 @@ export async function onRequestGet({ env }) {
     .map(x => ({ ...x, end: addDays(x.end, 1) }))
     .sort((a, b) => a.start.localeCompare(b.start));
 
-  return json({
-    ok: !partial,
-    ranges,
-    partial,
-    feeds,
-    error: partial ? "A foglaltsági naptár nem ellenőrizhető teljes körűen." : undefined,
-    updated: new Date().toISOString(),
-  }, partial ? 503 : 200);
+  return {
+    status: partial ? 503 : 200,
+    data: {
+      ok: !partial,
+      ranges,
+      partial,
+      feeds,
+      error: partial ? "A foglaltsági naptár nem ellenőrizhető teljes körűen." : undefined,
+      updated: new Date().toISOString(),
+    },
+  };
 }
 
 // start = első foglalt éjszaka, end = távozás napja (az az éjszaka már szabad)
