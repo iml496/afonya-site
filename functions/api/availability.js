@@ -41,10 +41,9 @@ export async function onRequestGet({ env }) {
       console.error("iCal feed failed", { source: i + 1, host, status, error: reason });
     }
   }
-  if (urls.length && failed === urls.length && !env.BOOKINGS) {
-    return json({ ok: false, error: "A naptár most nem érhető el." }, 502);
-  }
-  if (failed > 0) partial = true;
+  // A booking calendar must be complete: no configured iCal feed or any failed
+  // feed means we cannot safely advertise availability.
+  if (failed > 0 || urls.length === 0) partial = true;
 
   // 2) saját foglalások az adatbázisból
   if (env.BOOKINGS) {
@@ -67,7 +66,14 @@ export async function onRequestGet({ env }) {
     .map(x => ({ ...x, end: addDays(x.end, 1) }))
     .sort((a, b) => a.start.localeCompare(b.start));
 
-  return json({ ok: true, ranges, partial, feeds, updated: new Date().toISOString() });
+  return json({
+    ok: !partial,
+    ranges,
+    partial,
+    feeds,
+    error: partial ? "A foglaltsági naptár nem ellenőrizhető teljes körűen." : undefined,
+    updated: new Date().toISOString(),
+  }, partial ? 503 : 200);
 }
 
 // start = első foglalt éjszaka, end = távozás napja (az az éjszaka már szabad)
