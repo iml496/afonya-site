@@ -122,6 +122,48 @@ replaceExactlyOnce(
   "placeholder contact details"
 );
 
+replaceExactlyOnce(
+  '<label>Válassza ki az érkezés és a távozás napját</label><div id="cal" class="cal"></div>',
+  '<label id="calendar-label">Válassza ki az érkezés és a távozás napját</label><div id="cal" class="cal" role="group" aria-labelledby="calendar-label"></div>',
+  "calendar accessible name"
+);
+
+replaceExactlyOnce(
+  'var tour=$("tour"),secs=[0,1,2].map(function(i){return $("s"+i)}),tb=tour.querySelectorAll(".tabs button");',
+  'var tour=$("tour"),tourReturnFocus=null,bookingReturnFocus=null,secs=[0,1,2].map(function(i){return $("s"+i)}),tb=tour.querySelectorAll(".tabs button");',
+  "modal focus restoration state"
+);
+
+replaceExactlyOnce(
+  'function openT(id){tour.classList.add("on");document.body.style.overflow="hidden";tour.style.scrollBehavior="auto";var el=id&&$(id);tour.scrollTop=el?el.getBoundingClientRect().top-tour.getBoundingClientRect().top+tour.scrollTop-100:0;tour.style.scrollBehavior="";$("cl").focus()}',
+  'function openT(id){tourReturnFocus=document.activeElement;tour.classList.add("on");document.body.style.overflow="hidden";tour.style.scrollBehavior="auto";var el=id&&$(id);tour.scrollTop=el?el.getBoundingClientRect().top-tour.getBoundingClientRect().top+tour.scrollTop-100:0;tour.style.scrollBehavior="";$("cl").focus()}',
+  "photo dialog focus entry"
+);
+
+replaceExactlyOnce(
+  'function closeT(){tour.classList.remove("on");document.body.style.overflow=""}',
+  'function closeT(){tour.classList.remove("on");document.body.style.overflow="";if(tourReturnFocus&&tourReturnFocus.focus)tourReturnFocus.focus()}',
+  "photo dialog focus return"
+);
+
+replaceExactlyOnce(
+  'function openB(){bk.style.top=document.querySelector("header").getBoundingClientRect().height+"px";',
+  'function openB(){bookingReturnFocus=document.activeElement;bk.style.top=document.querySelector("header").getBoundingClientRect().height+"px";',
+  "booking dialog focus entry"
+);
+
+replaceExactlyOnce(
+  'function closeB(){bk.classList.remove("on");document.body.style.overflow=""}',
+  'function closeB(){bk.classList.remove("on");document.body.style.overflow="";if(bookingReturnFocus&&bookingReturnFocus.focus)bookingReturnFocus.focus()}',
+  "booking dialog focus return"
+);
+
+replaceExactlyOnce(
+  'document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeT();closeB()}});',
+  'function trapModalTab(e,modal){var nodes=modal.querySelectorAll(\'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])\');var first=nodes[0],last=nodes[nodes.length-1];if(!first){e.preventDefault();return}if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeT();closeB();return}if(e.key==="Tab"){if(tour.classList.contains("on"))trapModalTab(e,tour);else if(bk.classList.contains("on"))trapModalTab(e,bk)}});',
+  "modal keyboard focus containment"
+);
+
 const styleEnd = "</style>";
 if (html.split(styleEnd).length !== 2) throw new Error("Expected exactly one page style block");
 const polish = `
