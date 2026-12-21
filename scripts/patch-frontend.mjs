@@ -45,9 +45,15 @@ replaceExactlyOnce(
 );
 
 replaceExactlyOnce(
-  '$("mail").textContent = EMAIL; $("mail").href = "mailto:" + EMAIL;\\r\\n$("tel").textContent = PHONE; $("tel").href = "tel:" + PHONE.replace(/\\s/g, "");',
-  'if ($("mail")) { $("mail").textContent = EMAIL; $("mail").href = "mailto:" + EMAIL; }\\r\\nif ($("tel")) { $("tel").textContent = PHONE; $("tel").href = "tel:" + PHONE.replace(/\\s/g, ""); }',
-  "optional contact links"
+  '$("mail").textContent = EMAIL; $("mail").href = "mailto:" + EMAIL;',
+  'if ($("mail")) { $("mail").textContent = EMAIL; $("mail").href = "mailto:" + EMAIL; }',
+  "optional email link"
+);
+
+replaceExactlyOnce(
+  '$("tel").textContent = PHONE; $("tel").href = "tel:" + PHONE.replace(/\\s/g, "");',
+  'if ($("tel")) { $("tel").textContent = PHONE; $("tel").href = "tel:" + PHONE.replace(/\\s/g, ""); }',
+  "optional phone link"
 );
 
 replaceExactlyOnce(
