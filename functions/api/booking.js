@@ -3,7 +3,7 @@ import { onRequestGet as getAvailability } from "./availability.js";
 // ---- Beállítások (később módosítható) ----
 const MAX_GUESTS = 12;
 const MIN_NIGHTS = 2;
-const MAX_NIGHTS = 60;
+const MAX_NIGHTS = 14;
 const ALLOW_SAME_DAY = false;
 const TOURIST_TAX = 0; // Ft / 18 év feletti vendég / éjszaka (0 = még nincs megadva)
 // ------------------------------------------
