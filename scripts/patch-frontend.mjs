@@ -45,6 +45,12 @@ replaceExactlyOnce(
 );
 
 replaceExactlyOnce(
+  '$("mail").textContent = EMAIL; $("mail").href = "mailto:" + EMAIL;\\r\\n$("tel").textContent = PHONE; $("tel").href = "tel:" + PHONE.replace(/\\s/g, "");',
+  'if ($("mail")) { $("mail").textContent = EMAIL; $("mail").href = "mailto:" + EMAIL; }\\r\\nif ($("tel")) { $("tel").textContent = PHONE; $("tel").href = "tel:" + PHONE.replace(/\\s/g, ""); }',
+  "optional contact links"
+);
+
+replaceExactlyOnce(
   "var MIN_NIGHTS = 2, MAX_NIGHTS = 60, SAME_DAY = false;",
   "var MIN_NIGHTS = 2, MAX_NIGHTS = 14, SAME_DAY = false;",
   "frontend maximum stay"
