@@ -15,6 +15,9 @@ export async function onRequestPost({ request, env }) {
   } catch {
     return json({ ok: false, error: "Hibás kérés." }, 400);
   }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return json({ ok: false, error: "Hibás kérés." }, 400);
+  }
 
   // Csapda mező: a botok kitöltik, az emberek nem
   if (data.website) return json({ ok: true });
@@ -269,6 +272,10 @@ function validDate(value) {
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "Pragma": "no-cache",
+    },
   });
 }
