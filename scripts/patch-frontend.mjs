@@ -25,7 +25,7 @@ html = html.replace(/data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)/g,
   imageFiles.set(key, url);
   return url;
 });
-if (/data:image\\/(?:jpeg|png|webp|gif);base64,/i.test(html)) {
+if (/data:image\/(?:jpeg|png|webp|gif);base64,/i.test(html)) {
   throw new Error("Unconverted embedded image data URI remains in generated HTML");
 }
 console.log("Extracted " + imageFiles.size + " embedded images into content-hashed static assets.");
