@@ -37,3 +37,10 @@ function bytesToBase64(bytes) {
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary);
 }
+
+// SimplePay requires ISO-8601 timestamps without fractional seconds.
+export function formatSimplePayTimestamp(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new Error("simplepay_timestamp_invalid");
+  return date.toISOString().replace(/\.\d{3}Z$/, "+00:00");
+}
