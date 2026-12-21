@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env }) {
       ok: true,
       paymentStatus: row.paymentStatus,
       bookingStatus: row.bookingStatus,
-      expiresAt: row.expiresAt,
+      expiresAt: row.expiresAt ? row.expiresAt.replace(" ", "T") + "Z" : null,
     });
   } catch (error) {
     console.error("Checkout status lookup failed", error);
