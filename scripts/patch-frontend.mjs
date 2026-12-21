@@ -25,13 +25,13 @@ replaceExactlyOnce(
 
 replaceExactlyOnce(
   "function okIn(d){ return (SAME_DAY ? d >= TODAY : d > TODAY) && free(d, MIN_NIGHTS); }",
-  "function okIn(d){ return calendarReady && (SAME_DAY ? d >= TODAY : d > TODAY) && free(d, MIN_NIGHTS); }",
+  "function okIn(d){ return calendarReady && (SAME_DAY ? d >= TODAY : d > TODAY) && free(d, MIN_NIGHTS + 1); }",
   "arrival availability guard"
 );
 
 replaceExactlyOnce(
   "function okOut(c){ if (!a) return false; var n = diff(a, c); return n >= MIN_NIGHTS && n <= MAX_NIGHTS && free(a, n); }",
-  "function okOut(c){ if (!calendarReady || !a) return false; var n = diff(a, c); return n >= MIN_NIGHTS && n <= MAX_NIGHTS && free(a, n); }",
+  "function okOut(c){ if (!calendarReady || !a) return false; var n = diff(a, c); return n >= MIN_NIGHTS && n <= MAX_NIGHTS && free(a, n + 1); }",
   "departure availability guard"
 );
 
