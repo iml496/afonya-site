@@ -151,7 +151,7 @@ a:focus-visible, button:focus-visible, .mos>button:focus-visible {
 html = html.replace(styleEnd, polish + "\n" + styleEnd);
 
 // Gallery photos are below the fold or inside the photo viewer: defer decode/paint.
-html = html.replace(/<img\\b(?![^>]*\\bloading=)([^>]*)>/gi, '<img loading="lazy" decoding="async"$1>');
+html = html.replace(/<img\b(?![^>]*\bloading=)([^>]*)>/gi, '<img loading="lazy" decoding="async"$1>');
 
 writeFileSync(path, html, "utf8");
 console.log("Patched frontend: MAX_NIGHTS=14; calendar selection and submit require a complete availability response.");
