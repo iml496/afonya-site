@@ -21,6 +21,8 @@ Set the Cloudflare Pages secret/variable `BOOKING_PRICE_TABLE_JSON` only after t
 {
   "version": 1,
   "currency": "HUF",
+  "rateUnit": "accommodation_per_night",
+  "weekendDays": [5, 6],
   "guestBands": [
     {
       "minGuests": 4,
@@ -44,7 +46,7 @@ Set the Cloudflare Pages secret/variable `BOOKING_PRICE_TABLE_JSON` only after t
 }
 ```
 
-All rate values are integer HUF per night for the entire accommodation at the selected guest band, not per person. `specialPeriods.to` is exclusive. Friday and Saturday nights use the weekend rate; other nights use the weekday rate. Add a band for every supported guest count; missing bands intentionally disable quotes instead of guessing.
+All rate values are integer HUF. Set `rateUnit` to `accommodation_per_night` if each band rate is the full accommodation price, or `per_guest_per_night` if it is charged per person. `weekendDays` uses JavaScript weekday numbers (0 Sunday through 6 Saturday), so the example [5, 6] means Friday and Saturday nights; confirm the correct days with the owner before setting this value. `specialPeriods.to` is exclusive. Add a band for every supported guest count; overlapping bands are rejected, and missing bands intentionally disable quotes instead of guessing. The checkout request must include the explicit adult count so tourist tax is not inferred.
 
 The zero values above are schema placeholders, not actual prices. Do not configure or use them as live rates.
 
