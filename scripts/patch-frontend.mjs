@@ -87,3 +87,4 @@ replaceExactlyOnce(
 
 writeFileSync(path, html, "utf8");
 console.log("Patched frontend: MAX_NIGHTS=14; calendar selection and submit require a complete availability response.");
+// This build-time patch keeps the large image-heavy HTML source unchanged in Git.
