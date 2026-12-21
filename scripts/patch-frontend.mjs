@@ -56,7 +56,7 @@ replaceExactlyOnce(
 }`,
   `function loadCal(force){\r
   if (calendarLoading || (!force && calendarReady && Date.now() - lastLoad < 60000)) return;\r
-  lastLoad = Date.now(); calendarLoading = true; calMsg = ""; render();\r
+  lastLoad = Date.now(); calendarLoading = true; calendarReady = false; booked = {}; calMsg = ""; render();\r
   fetch("/api/availability", {cache:"no-store"}).then(function(r){\r
     if (!r.ok) throw new Error("availability_http_" + r.status);\r
     return r.json();\r
