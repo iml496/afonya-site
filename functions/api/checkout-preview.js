@@ -15,7 +15,7 @@ export async function onRequestPost({ request, env }) {
 
   const { checkin, checkout } = data;
   const guests = Number(data.guests);
-  const adults = data.adults === undefined ? guests : Number(data.adults);
+  const adults = Number(data.adults);
   if (!DATE_RE.test(checkin || "") || !DATE_RE.test(checkout || "") ||
       !validDate(checkin) || !validDate(checkout)) {
     return json({ ok: false, error: "Kérjük, válasszon érvényes dátumokat." }, 400);
