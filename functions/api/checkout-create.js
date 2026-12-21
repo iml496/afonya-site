@@ -66,6 +66,8 @@ export async function onRequestPost({ request, env }) {
   const orderRef = "AFONYA-" + crypto.randomUUID();
   const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60000);
   const timeout = expiresAt.toISOString();
+  // D1 expiry comparisons use SQLite datetime('now') (UTC, space-separated).
+  const expiresAtDb = timeout.slice(0, 19).replace("T", " ");
   let siteUrl;
   try {
     const parsedSiteUrl = new URL(env.PUBLIC_SITE_URL);
@@ -91,7 +93,7 @@ export async function onRequestPost({ request, env }) {
        )
        RETURNING id`
     ).bind(
-      checkin, checkout, billing.billing_name, billing.billing_email, guests, timeout,
+      checkin, checkout, billing.billing_name, billing.billing_email, guests, expiresAtDb,
       checkin, checkout
     ).first();
 
@@ -118,7 +120,7 @@ export async function onRequestPost({ request, env }) {
       `INSERT INTO booking_payments
        (booking_id, provider, order_ref, amount_huf, currency, status, expires_at)
        VALUES (?, 'simplepay', ?, ?, 'HUF', 'created', ?)`
-    ).bind(bookingId, orderRef, price.totalHuf, timeout).run();
+    ).bind(bookingId, orderRef, price.totalHuf, expiresAtDb).run();
   } catch (error) {
     if (bookingId) {
       await env.BOOKINGS.prepare(
