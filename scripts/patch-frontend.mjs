@@ -47,9 +47,9 @@ replaceExactlyOnce(
 // Use the content-hashed hero image for rich link previews. PUBLIC_SITE_URL
 // can be switched to the custom domain without changing the page source.
 const publicSiteUrl = new URL(process.env.PUBLIC_SITE_URL || "https://afonya-site10.pages.dev").origin;
-const heroImagePath = html.match(/\\.hero\\{[^}]*url\\((\\/images\\/[^)]+)\\)/)?.[1];
+const heroImagePath = html.match(/\.hero\{[^}]*url\((\/images\/[^)]+)\)/)?.[1];
 const socialImageTags = heroImagePath
-  ? `\\r\\n<meta property="og:image" content="${publicSiteUrl}${heroImagePath}">\\r\\n<meta property="og:image:alt" content="Az Áfonya Vendégház az Őrségben">`
+  ? `\r\n<meta property="og:image" content="${publicSiteUrl}${heroImagePath}">\r\n<meta property="og:image:alt" content="Az Áfonya Vendégház az Őrségben">`
   : "";
 replaceExactlyOnce(
   '<meta name="twitter:card" content="summary">',
@@ -80,7 +80,7 @@ const lodgingSchema = {
 };
 replaceExactlyOnce(
   "</head>",
-  '<script type="application/ld+json">' + JSON.stringify(lodgingSchema) + '</script>\\r\\n</head>',
+  '<script type="application/ld+json">' + JSON.stringify(lodgingSchema) + '</script>\r\n</head>',
   "LodgingBusiness structured data"
 );
 
