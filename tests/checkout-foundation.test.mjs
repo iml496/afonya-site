@@ -60,3 +60,13 @@ test("SimplePay timestamps omit milliseconds and use explicit UTC offset", () =>
   assert.equal(formatSimplePayTimestamp(new Date("2026-12-21T14:00:00.123Z")), "2026-12-21T14:00:00+00:00");
   assert.throws(() => formatSimplePayTimestamp("not-a-date"), /simplepay_timestamp_invalid/);
 });
+
+
+test("pricing rejects impossible and reversed calendar dates", () => {
+  assert.throws(() => calculateBookingPrice(table, {
+    checkin: "2027-02-30", checkout: "2027-03-05", guests: 6, adults: 4
+  }), /invalid_booking_details/);
+  assert.throws(() => calculateBookingPrice(table, {
+    checkin: "2027-06-13", checkout: "2027-06-10", guests: 6, adults: 4
+  }), /invalid_booking_details/);
+});
