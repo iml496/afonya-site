@@ -4,6 +4,20 @@ export async function onRequestGet({ request, env }) {
   if (!/^AFONYA-[0-9a-f-]{36}$/i.test(orderRef)) return json({ ok: false, error: "Érvénytelen azonosító." }, 400);
 
   try {
+    await env.BOOKINGS.prepare(
+      `UPDATE booking_payments
+       SET status = 'expired', updated_at = CURRENT_TIMESTAMP
+       WHERE order_ref = ? AND status IN ('created', 'pending')
+         AND expires_at <= datetime('now')`
+    ).bind(orderRef).run();
+
+    await env.BOOKINGS.prepare(
+      `UPDATE bookings
+       SET status = 'cancelled'
+       WHERE id = (SELECT booking_id FROM booking_payments WHERE order_ref = ?)
+         AND status = 'hold' AND expires_at <= datetime('now')`
+    ).bind(orderRef).run();
+
     const row = await env.BOOKINGS.prepare(
       `SELECT p.status AS paymentStatus, b.status AS bookingStatus, p.expires_at AS expiresAt
        FROM booking_payments p
