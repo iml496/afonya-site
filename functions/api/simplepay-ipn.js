@@ -86,7 +86,7 @@ export async function onRequestPost({ request, env }) {
       await env.BOOKINGS.prepare(
         `UPDATE booking_payments
          SET status = 'paid', paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND status IN ('created', 'pending', 'paid', 'expired', 'cancelled')`
+         WHERE id = ? AND status IN ('created', 'pending', 'paid', 'failed', 'expired', 'cancelled')`
       ).bind(payment.id).run();
 
       await env.BOOKINGS.prepare(
@@ -99,7 +99,7 @@ export async function onRequestPost({ request, env }) {
                AND other.checkin <= bookings.checkout
                AND other.checkout >= bookings.checkin
                AND (
-                 other.status = 'confirmed'
+                 other.status IN ('confirmed', 'payment_review')
                  OR (other.status = 'request' AND COALESCE(other.expires_at, datetime(other.created_at, '+48 hours')) > datetime('now'))
                  OR (other.status = 'hold' AND other.expires_at > datetime('now'))
                )
