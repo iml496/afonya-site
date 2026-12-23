@@ -49,7 +49,7 @@ export function loadPriceTable(raw) {
 }
 
 export function calculateBookingPrice(table, { checkin, checkout, guests, adults }) {
-  if (!DATE_RE.test(checkin || "") || !DATE_RE.test(checkout || "") ||
+  if (!validDate(checkin) || !validDate(checkout) || checkout <= checkin ||
       !Number.isInteger(guests) || guests < 1 || guests > 12 ||
       !Number.isInteger(adults) || adults < 0 || adults > guests) {
     throw new Error("invalid_booking_details");
