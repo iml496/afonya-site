@@ -86,7 +86,7 @@ export async function onRequestPost({ request, env }) {
          SELECT 1 FROM bookings
          WHERE checkout >= ? AND checkin <= ?
            AND (
-             status = 'confirmed'
+             status IN ('confirmed', 'payment_review')
              OR (status = 'request' AND COALESCE(expires_at, datetime(created_at, '+48 hours')) > datetime('now'))
              OR (status = 'hold' AND expires_at > datetime('now'))
            )
@@ -172,7 +172,11 @@ export async function onRequestPost({ request, env }) {
     const expectedHost = env.SIMPLEPAY_ENV === "production" ? "secure.simplepay.hu" : "sandbox.simplepay.hu";
     const paymentUrl = new URL(result.paymentUrl);
     if (paymentUrl.protocol !== "https:" || paymentUrl.hostname !== expectedHost ||
-        !result.transactionId || (result.orderRef && result.orderRef !== orderRef)) {
+        !/^\d{1,20}$/.test(String(result.transactionId || "")) ||
+        result.merchant !== env.SIMPLEPAY_MERCHANT ||
+        result.currency !== "HUF" ||
+        Number(result.total) !== price.totalHuf ||
+        (result.orderRef && result.orderRef !== orderRef)) {
       throw new Error("simplepay_response_invalid");
     }
 
