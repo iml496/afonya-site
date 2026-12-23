@@ -80,7 +80,7 @@ export async function onRequestPost({ request, env }) {
 
     // Only skip notifications that were fully processed. If a prior attempt failed
     // halfway through, SimplePay's retry can safely resume the idempotent work.
-    if (notification?.processed_at) return ipnAck(event);
+    if (notification?.processed_at) return ipnAck(event, env.SIMPLEPAY_SECRET);
 
     if (status === "FINISHED") {
       await env.BOOKINGS.prepare(
@@ -146,19 +146,25 @@ export async function onRequestPost({ request, env }) {
       "UPDATE payment_notifications SET processed_at = CURRENT_TIMESTAMP WHERE id = ?"
     ).bind(notification.id).run();
 
-    return ipnAck(event);
+    return ipnAck(event, env.SIMPLEPAY_SECRET);
   } catch (error) {
     console.error("SimplePay IPN processing failed", error.message);
     return new Response("Processing failed", { status: 503 });
   }
 }
 
-function ipnAck(event) {
-  return new Response(JSON.stringify({
+export async function ipnAck(event, secret) {
+  const body = JSON.stringify({
     ...event,
     receiveDate: formatSimplePayTimestamp(new Date()),
-  }), {
+  });
+  const signature = await simplePaySignature(secret, body);
+  return new Response(body, {
     status: 200,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      signature,
+    },
   });
 }
