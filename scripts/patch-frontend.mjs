@@ -144,6 +144,12 @@ replaceExactlyOnce(
 );
 
 replaceExactlyOnce(
+  "Az idegenforgalmi adót (a 18 éves vagy idősebb vendégek után, személyenként és éjszakánként) a helyszínen, készpénzben kell fizetni.",
+  "Az idegenforgalmi adó pontos összegéről és fizetési módjáról a szállásadó ad tájékoztatást.",
+  "tourist tax payment wording"
+);
+
+replaceExactlyOnce(
   '<label>Válassza ki az érkezés és a távozás napját</label><div id="cal" class="cal"></div>',
   '<label id="calendar-label">Válassza ki az érkezés és a távozás napját</label><div id="cal" class="cal" role="group" aria-labelledby="calendar-label"></div>',
   "calendar accessible name"
