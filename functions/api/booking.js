@@ -109,7 +109,7 @@ export async function onRequestPost({ request, env }) {
          SELECT 1 FROM bookings
          WHERE checkout >= ? AND checkin <= ?
            AND (
-             status = 'confirmed'
+             status IN ('confirmed', 'payment_review')
              OR (status = 'request' AND COALESCE(expires_at, datetime(created_at, '+48 hours')) > datetime('now'))
              OR (status = 'hold' AND expires_at > datetime('now'))
            )
