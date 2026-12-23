@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculateBookingPrice, loadPriceTable } from "../functions/lib/pricing.js";
-import { formatSimplePayTimestamp, simplePaySignature, verifySimplePaySignature } from "../functions/lib/simplepay.js";
+import { formatSimplePayTimestamp, randomSalt, simplePaySignature, verifySimplePaySignature } from "../functions/lib/simplepay.js";
+import { ipnAck } from "../functions/api/simplepay-ipn.js";
 
 const table = {
   version: 1,
@@ -69,4 +70,28 @@ test("pricing rejects impossible and reversed calendar dates", () => {
   assert.throws(() => calculateBookingPrice(table, {
     checkin: "2027-06-13", checkout: "2027-06-10", guests: 6, adults: 4
   }), /invalid_booking_details/);
+});
+
+test("SimplePay salts are exactly 32 random hexadecimal characters", () => {
+  const salt = randomSalt();
+  assert.match(salt, /^[0-9a-f]{32}$/);
+});
+
+test("SimplePay IPN acknowledgement signs the response body", async () => {
+  const secret = "test-merchant-secret";
+  const event = {
+    salt: "223G0O18VAqdLhQYbJz73adT36YzLtak",
+    orderRef: "AFONYA-12345678-1234-1234-1234-123456789abc",
+    method: "CARD",
+    merchant: "PUBLICTESTHUF",
+    transactionId: 99844942,
+    status: "FINISHED"
+  };
+  const response = await ipnAck(event, secret);
+  const body = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(await verifySimplePaySignature(secret, body, response.headers.get("signature")), true);
+  const payload = JSON.parse(body);
+  assert.equal(payload.orderRef, event.orderRef);
+  assert.equal(payload.receiveDate, formatSimplePayTimestamp(new Date(payload.receiveDate)));
 });
