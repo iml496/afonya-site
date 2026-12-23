@@ -43,6 +43,47 @@ replaceExactlyOnce(
   '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\r\n<meta name="description" content="Pihenjen az Őrség szívében, az Áfonya Vendégházban, Őriszentpéteren. Cserépkályhás nappali, felszerelt konyha, több hálószoba és hangulatos kert várja.">\r\n<meta name="robots" content="index,follow,max-image-preview:large">\r\n<meta name="theme-color" content="#2f5d3a">\r\n<meta property="og:type" content="website">\r\n<meta property="og:locale" content="hu_HU">\r\n<meta property="og:site_name" content="Áfonya Vendégház">\r\n<meta property="og:title" content="Áfonya Vendégház – Őriszentpéter, Őrség">\r\n<meta property="og:description" content="Pihenjen az Őrség szívében, az Áfonya Vendégházban. Ismerje meg a házat, a kertet és a környék látnivalóit.">\r\n<meta name="twitter:card" content="summary">',
   "SEO and social metadata"
 );
+  
+// Use the content-hashed hero image for rich link previews. PUBLIC_SITE_URL
+// can be switched to the custom domain without changing the page source.
+const publicSiteUrl = new URL(process.env.PUBLIC_SITE_URL || "https://afonya-site10.pages.dev").origin;
+const heroImagePath = html.match(/\\.hero\\{[^}]*url\\((\\/images\\/[^)]+)\\)/)?.[1];
+const socialImageTags = heroImagePath
+  ? `\\r\\n<meta property="og:image" content="${publicSiteUrl}${heroImagePath}">\\r\\n<meta property="og:image:alt" content="Az Áfonya Vendégház az Őrségben">`
+  : "";
+replaceExactlyOnce(
+  '<meta name="twitter:card" content="summary">',
+  '<meta name="twitter:card" content="summary_large_image">' + socialImageTags,
+  "large social preview image"
+);
+
+const lodgingSchema = {
+  "@context": "https://schema.org",
+  "@type": "LodgingBusiness",
+  "name": "Áfonya Vendégház",
+  "url": publicSiteUrl,
+  "description": "Vendégház Őriszentpéteren, az Őrségben, cserépkályhás nappalival, felszerelt konyhával, több hálószobával és kerttel.",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Alszer 23/a",
+    "postalCode": "9941",
+    "addressLocality": "Őriszentpéter",
+    "addressCountry": "HU"
+  },
+  "amenityFeature": [
+    { "@type": "LocationFeatureSpecification", "name": "Felszerelt konyha", "value": true },
+    { "@type": "LocationFeatureSpecification", "name": "Cserépkályhás nappali", "value": true },
+    { "@type": "LocationFeatureSpecification", "name": "Kert és filagória", "value": true },
+    { "@type": "LocationFeatureSpecification", "name": "Tűzrakóhely", "value": true },
+    { "@type": "LocationFeatureSpecification", "name": "Fedett terasz", "value": true }
+  ]
+};
+replaceExactlyOnce(
+  "</head>",
+  '<script type="application/ld+json">' + JSON.stringify(lodgingSchema) + '</script>\\r\\n</head>',
+  "LodgingBusiness structured data"
+);
+
 
 replaceExactlyOnce(
   '$("mail").textContent = EMAIL; $("mail").href = "mailto:" + EMAIL;',
